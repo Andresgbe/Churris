@@ -3,6 +3,10 @@ import Link from "next/link";
 import { getViewer } from "@/lib/dal";
 import { BagIcon, CalendarIcon, ChevronRightIcon, WheelIcon } from "@/components/icons";
 import { OpenMenuButton } from "./open-menu-button";
+import { LoveSection, type MeterRow, type Note } from "./love-section";
+import { SkeletonBlock } from "@/components/ui";
+import { connection } from "next/server";
+import { daysAgoISO, pickRandom } from "@/lib/format";
 
 const SECTIONS = [
   {
@@ -34,7 +38,7 @@ export default function HomePage() {
       <section className="flex flex-col gap-1.5 rounded-[26px] bg-sky px-5.5 pt-7 pb-6">
         <p className="text-[15px] font-semibold text-ink-soft">Hi,</p>
         <h1 className="text-[56px] leading-none font-extrabold tracking-[-0.03em]">
-          <Suspense fallback={<span className="inline-block h-12 w-40 rounded-xl bg-white/60" />}>
+          <Suspense fallback={<span className="inline-block h-12 w-40 rounded-xl bg-surface/60" />}>
             <FirstName />
           </Suspense>
         </h1>
@@ -59,11 +63,54 @@ export default function HomePage() {
         ))}
         <OpenMenuButton />
       </section>
+
+      <Suspense fallback={<SkeletonBlock className="h-72" />}>
+        <LoveData />
+      </Suspense>
     </div>
   );
 }
 
+/** Uno de los sobrenombres que te puso tu churri, distinto en cada visita. Si no hay, tu nombre. */
 async function FirstName() {
-  const { name } = await getViewer();
-  return <>{name}</>;
+  const { supabase, email, name, isMember } = await getViewer();
+  if (!isMember) return <>{name}</>;
+  await connection();
+  const { data } = await supabase.from("nicknames").select("nickname").eq("for_member", email);
+  const nickname = pickRandom((data ?? []).map((r) => r.nickname as string));
+  return <>{nickname ?? name}</>;
+}
+
+async function LoveData() {
+  const viewer = await getViewer();
+  if (!viewer.isMember) return null;
+  const me = viewer.members.find((m) => m.email === viewer.email) ?? { email: viewer.email, name: viewer.name };
+  const partner = viewer.members.find((m) => m.email !== viewer.email) ?? null;
+
+  // Últimos 3 días: el teléfono decide cuál es "hoy" según su zona horaria.
+  const since = daysAgoISO(3);
+  const [notes, meter] = await Promise.all([
+    viewer.supabase
+      .from("love_notes")
+      .select("author, message, created_at")
+      .order("created_at", { ascending: false })
+      .limit(20),
+    viewer.supabase.from("love_meter").select("member, day, level").gte("day", since),
+  ]);
+
+  const rows = (notes.data ?? []) as (Note & { author: string })[];
+  const pick = (email: string | undefined) => {
+    const n = rows.find((r) => r.author === email);
+    return n ? { message: n.message, created_at: n.created_at } : null;
+  };
+
+  return (
+    <LoveSection
+      me={me}
+      partner={partner}
+      partnerNote={pick(partner?.email)}
+      myNote={pick(me.email)}
+      meter={(meter.data ?? []) as MeterRow[]}
+    />
+  );
 }

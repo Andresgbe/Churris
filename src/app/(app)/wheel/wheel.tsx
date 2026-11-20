@@ -40,10 +40,10 @@ function storeOptions(options: string[]) {
 }
 
 const PALETTE = [
-  { fill: "#2f6fc4", ink: "#ffffff" },
-  { fill: "#d6e8fa", ink: "#1f2a37" },
-  { fill: "#f8e4d4", ink: "#1f2a37" },
-  { fill: "#9cc3ec", ink: "#1f2a37" },
+  { fill: "var(--accent)", ink: "#ffffff" },
+  { fill: "var(--sky)", ink: "var(--ink)" },
+  { fill: "var(--peach)", ink: "var(--ink)" },
+  { fill: "var(--sky-strong)", ink: "var(--ink)" },
 ];
 const RADIUS = 146;
 
@@ -72,7 +72,7 @@ export function Wheel() {
   const step = n > 0 ? 360 / n : 360;
   const segments = options.map((label, i) => {
     let color = PALETTE[i % PALETTE.length];
-    if (n > 1 && i === n - 1 && i % PALETTE.length === 0) color = { fill: "#ece8f7", ink: "#1f2a37" };
+    if (n > 1 && i === n - 1 && i % PALETTE.length === 0) color = { fill: "var(--lilac)", ink: "var(--ink)" };
     const a0 = i * step;
     const a1 = (i + 1) * step;
     const d =
@@ -124,7 +124,7 @@ export function Wheel() {
     <div className="flex flex-col gap-4">
       <div className="relative mx-auto flex w-[290px] flex-col items-center">
         <svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true" className="relative z-10 -mb-2.5">
-          <path d="M3 2h20L13 22z" fill="#1f2a37" stroke="#f4f7fb" strokeWidth="3" strokeLinejoin="round" />
+          <path d="M3 2h20L13 22z" style={{ fill: "var(--ink)", stroke: "var(--background)" }} strokeWidth="3" strokeLinejoin="round" />
         </svg>
         <div
           className="size-[290px] rounded-full shadow-[0_10px_28px_rgba(47,111,196,0.16)]"
@@ -138,17 +138,17 @@ export function Wheel() {
           }}
         >
           <svg width="290" height="290" viewBox="0 0 300 300" role="img" aria-label={`Wheel with ${n} options`}>
-            <circle cx="150" cy="150" r="150" fill="#ffffff" />
+            <circle cx="150" cy="150" r="150" style={{ fill: "var(--surface)" }} />
             {segments.map((s) => (
               <g key={s.key}>
-                <path d={s.d} fill={s.fill} stroke="#ffffff" strokeWidth="2.5" />
+                <path d={s.d} style={{ fill: s.fill, stroke: "var(--surface)" }} strokeWidth="2.5" />
                 <text
                   x="230"
                   y="150"
                   textAnchor="middle"
                   dominantBaseline="middle"
                   transform={`rotate(${s.textRotation} 150 150)`}
-                  fill={s.ink}
+                  style={{ fill: s.ink }}
                   fontWeight="700"
                   fontSize={n > 8 ? 12 : 14}
                   className="font-sans"
@@ -157,8 +157,8 @@ export function Wheel() {
                 </text>
               </g>
             ))}
-            <circle cx="150" cy="150" r="22" fill="#ffffff" stroke="#dde5ef" strokeWidth="2" />
-            <circle cx="150" cy="150" r="6" fill="#1f2a37" />
+            <circle cx="150" cy="150" r="22" style={{ fill: "var(--surface)", stroke: "var(--line)" }} strokeWidth="2" />
+            <circle cx="150" cy="150" r="6" style={{ fill: "var(--ink)" }} />
           </svg>
         </div>
       </div>

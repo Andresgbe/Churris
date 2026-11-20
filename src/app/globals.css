@@ -19,7 +19,38 @@
   --skin: #f3e6dc;
   --skin-line: #d9c3b3;
   --danger: #b42318;
+  --accent-fg: #2f6fc4;
+  --success: #3e8e6a;
+  --divider: #edf1f6;
+  --heart: #d9667f;
   color-scheme: light;
+}
+
+/* Modo oscuro: lo pone el script de tema en <html data-theme="dark"> (ver layout.tsx). */
+:root[data-theme="dark"] {
+  --background: #0f141b;
+  --surface: #18202a;
+  --ink: #e7edf4;
+  --ink-soft: #bcc7d4;
+  --muted: #95a3b4;
+  --line: #29333f;
+  --line-strong: #3a4655;
+  --tile: #212b37;
+  --sky: #1e3350;
+  --sky-strong: #34557d;
+  --accent: #2f6fc4;
+  --accent-ink: #9cc3ec;
+  --peach: #43301f;
+  --lilac: #2e2a47;
+  --mint: #1d3a2f;
+  --skin: #3b322c;
+  --skin-line: #5e4e43;
+  --danger: #f97066;
+  --accent-fg: #8dbbf0;
+  --success: #4fb286;
+  --divider: #222c38;
+  --heart: #f08aa0;
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -39,6 +70,10 @@
   --color-lilac: var(--lilac);
   --color-mint: var(--mint);
   --color-danger: var(--danger);
+  --color-accent-fg: var(--accent-fg);
+  --color-success: var(--success);
+  --color-divider: var(--divider);
+  --color-heart: var(--heart);
   --font-sans: var(--font-jakarta), system-ui, sans-serif;
 }
 
@@ -95,7 +130,8 @@ html:has(dialog[open]) {
     color: var(--ink);
   }
   .input::placeholder {
-    color: #8794a3;
+    color: var(--muted);
+    opacity: 0.8;
   }
   .input:focus {
     outline: 2px solid var(--accent);

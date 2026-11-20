@@ -50,13 +50,11 @@ export function WishlistView({
   const filters = [
     { key: "all", label: "All" },
     ...members.map((m) => ({ key: m.email, label: m.name })),
-    { key: "bought", label: "Bought" },
   ];
 
   const visible = items
     .filter((i) => {
       if (filter === "all") return true;
-      if (filter === "bought") return i.bought;
       return i.wanted_by === filter || i.wanted_by === null;
     })
     .sort((a, b) => Number(a.bought) - Number(b.bought));
@@ -103,12 +101,12 @@ export function WishlistView({
                     <BagIcon size={34} strokeWidth={1.5} />
                   )}
                   {item.bought && (
-                    <span className="absolute top-2.5 left-2.5 rounded-full bg-ink px-2 py-0.5 text-[11px] font-bold text-white">
+                    <span className="absolute top-2.5 left-2.5 rounded-full bg-ink px-2 py-0.5 text-[11px] font-bold text-background">
                       Bought
                     </span>
                   )}
                   {item.links.length > 0 && (
-                    <span className="absolute top-2.5 right-2.5 flex items-center gap-1 rounded-full bg-white px-1.5 py-0.5 text-[11px] font-bold text-ink">
+                    <span className="absolute top-2.5 right-2.5 flex items-center gap-1 rounded-full bg-surface px-1.5 py-0.5 text-[11px] font-bold text-ink">
                       <LinkIcon size={12} />
                       {item.links.length}
                     </span>
@@ -200,11 +198,11 @@ function Detail({
             {wantedBy === "Both" ? "Both want it" : `${wantedBy} wants it`}
           </span>
           {item.bought && (
-            <span className="rounded-md bg-ink px-2.5 py-0.5 text-xs font-bold text-white">Bought</span>
+            <span className="rounded-md bg-ink px-2.5 py-0.5 text-xs font-bold text-background">Bought</span>
           )}
         </div>
         {item.price !== null && (
-          <span className="text-xl font-extrabold text-accent">{formatMoney(item.price)}</span>
+          <span className="text-xl font-extrabold text-accent-fg">{formatMoney(item.price)}</span>
         )}
       </div>
 

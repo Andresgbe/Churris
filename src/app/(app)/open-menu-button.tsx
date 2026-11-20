@@ -12,7 +12,7 @@ export function OpenMenuButton() {
       className="flex min-h-11 items-center justify-center gap-2 rounded-[18px] border border-dashed border-line-strong text-sm font-semibold text-ink-soft"
     >
       <MenuIcon size={18} />
-      More in the menu: Body, Finance
+      More in the menu: Send, Finance
     </button>
   );
 }

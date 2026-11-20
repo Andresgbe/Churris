@@ -11,9 +11,11 @@ import {
   CloseIcon,
   HomeIcon,
   MenuIcon,
+  SettingsIcon,
   WalletIcon,
   WheelIcon,
 } from "@/components/icons";
+import { applyTheme, readThemePref } from "@/lib/theme";
 
 const OpenMenuContext = createContext<() => void>(() => {});
 
@@ -30,7 +32,7 @@ const TABS = [
 ] as const;
 
 const MORE = [
-  { href: "/body", label: "Body", hint: "The body wheel", Icon: BodyIcon },
+  { href: "/body", label: "Send", hint: "The body wheel", Icon: BodyIcon },
   { href: "/finance", label: "Finance", hint: "Who owes who", Icon: WalletIcon },
 ] as const;
 
@@ -50,6 +52,16 @@ export function AppShell({
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
 
+  // Con el tema en "System", seguir al teléfono si cambia a claro/oscuro.
+  useEffect(() => {
+    const mq = matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => {
+      if (readThemePref() === "system") applyTheme("system");
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
   return (
     <OpenMenuContext value={() => setMenuOpen(true)}>
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
@@ -67,7 +79,9 @@ export function AppShell({
             <Link href="/" className="text-base font-extrabold tracking-tight">
               Churris
             </Link>
-            <div className="flex w-11 justify-center">{avatar}</div>
+            <Link href="/settings" aria-label="Settings" className="flex w-11 justify-center">
+              {avatar}
+            </Link>
           </div>
         </header>
 
@@ -170,7 +184,23 @@ function Drawer({
           })}
         </nav>
 
-        <div className="mt-auto flex items-center justify-between gap-2 border-t border-line px-6 py-3">
+        <div className="mt-auto px-4 pb-1">
+          <Link
+            href="/settings"
+            onClick={onClose}
+            aria-current={isActive(pathname, "/settings") ? "page" : undefined}
+            className={`flex min-h-11 items-center gap-3 rounded-2xl px-2 py-2 ${isActive(pathname, "/settings") ? "bg-tile" : ""}`}
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-tile">
+              <SettingsIcon size={20} />
+            </span>
+            <span className="flex flex-col">
+              <span className="text-[15px] font-bold">Settings</span>
+              <span className="text-[13px] text-muted">Nickname, light or dark</span>
+            </span>
+          </Link>
+        </div>
+        <div className="flex items-center justify-between gap-2 border-t border-line px-6 py-3">
           <span className="min-w-0 truncate text-[13px] text-muted">{account}</span>
           <form action={signOut}>
             <button type="submit" className="min-h-11 px-1 text-[13px] font-bold">

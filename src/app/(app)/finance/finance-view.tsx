@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
-import type { Expense, Member } from "@/lib/types";
+import type { Debt, Expense, Member } from "@/lib/types";
+import { DebtsSection } from "./debts";
 import { computeBalance, owedShare } from "@/lib/finance";
 import { formatMoney, parseAmount } from "@/lib/format";
 import { Fab } from "@/components/app-shell";
@@ -11,10 +12,12 @@ import { addExpense, deleteExpense, settleUp } from "./actions";
 
 export function FinanceView({
   expenses,
+  debts,
   members,
   viewerEmail,
 }: {
   expenses: Expense[];
+  debts: Debt[];
   members: Member[];
   viewerEmail: string;
 }) {
@@ -74,6 +77,8 @@ export function FinanceView({
         ))}
       </div>
 
+      <DebtsSection debts={debts} members={members} viewerEmail={viewerEmail} />
+
       <section aria-labelledby="history" className="flex flex-col gap-2.5">
         <h2 id="history" className="eyebrow">
           History
@@ -125,7 +130,7 @@ function ExpenseRow({
   const date = new Date(e.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
   return (
-    <li className={`flex items-center gap-3 py-3.5 pr-2 pl-4 ${first ? "" : "border-t border-[#edf1f6]"} ${pending ? "opacity-50" : ""}`}>
+    <li className={`flex items-center gap-3 py-3.5 pr-2 pl-4 ${first ? "" : "border-t border-divider"} ${pending ? "opacity-50" : ""}`}>
       <span
         aria-hidden="true"
         className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-[15px] font-extrabold ${

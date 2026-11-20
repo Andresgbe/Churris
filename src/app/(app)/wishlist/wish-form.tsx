@@ -136,7 +136,7 @@ export function WishForm({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={preview} alt="Photo preview" className="h-full w-full object-cover" />
           <div className="absolute right-2 bottom-2 flex gap-2">
-            <label htmlFor={`${ids}-photo`} className="btn-secondary min-h-10 cursor-pointer bg-white px-3 text-sm">
+            <label htmlFor={`${ids}-photo`} className="btn-secondary min-h-10 cursor-pointer bg-surface px-3 text-sm">
               Change
             </label>
             <button
@@ -147,7 +147,7 @@ export function WishForm({
                 setPreview(null);
                 setPhotoRemoved(true);
               }}
-              className="btn-secondary min-h-10 bg-white px-3 text-sm"
+              className="btn-secondary min-h-10 bg-surface px-3 text-sm"
             >
               Remove
             </button>

@@ -78,8 +78,8 @@ export function BodyWheel() {
   }
 
   const on = (part: Part) => active === part || (done && part === "feet");
-  const fill = (part: Part) => (on(part) ? "#2f6fc4" : "var(--skin)");
-  const stroke = (part: Part) => (on(part) ? "#1f4e8c" : "var(--skin-line)");
+  const fill = (part: Part) => (on(part) ? "var(--accent)" : "var(--skin)");
+  const stroke = (part: Part) => (on(part) ? "var(--accent-ink)" : "var(--skin-line)");
   const shape = (part: Part) => ({ fill: fill(part), stroke: stroke(part), strokeWidth: 1.6, strokeLinejoin: "round" as const });
 
   return (
@@ -89,11 +89,11 @@ export function BodyWheel() {
         onClick={spin}
         disabled={running}
         aria-label="Spin the body wheel"
-        className="flex h-[372px] w-full items-center justify-center rounded-[22px] border border-line bg-gradient-to-b from-white to-[#eef4fb]"
+        className="flex h-[372px] w-full items-center justify-center rounded-[22px] border border-line bg-gradient-to-b from-surface to-tile"
       >
         <svg width="164" height="352" viewBox="0 0 200 430" aria-hidden="true">
-          {done && <ellipse cx="100" cy="414" rx="70" ry="16" fill="#2f6fc4" className="animate-glow" />}
-          <ellipse cx="100" cy="422" rx="56" ry="5" fill="#1f2a37" opacity="0.06" />
+          {done && <ellipse cx="100" cy="414" rx="70" ry="16" style={{ fill: "var(--accent)" }} className="animate-glow" />}
+          <ellipse cx="100" cy="422" rx="56" ry="5" style={{ fill: "var(--ink)" }} opacity="0.06" />
           <path d="M78 398 L90 398 Q92 410 89 417 Q80 423 64 421 Q57 419 61 413 Q70 409 78 398 Z" style={shape("feet")} />
           <path d="M122 398 L110 398 Q108 410 111 417 Q120 423 136 421 Q143 419 139 413 Q130 409 122 398 Z" style={shape("feet")} />
           <path d="M67 210 L99 210 Q100 250 97 290 Q94 330 90 400 L78 400 Q74 352 71 322 Q64 292 65 252 Z" style={shape("legL")} />
@@ -111,7 +111,7 @@ export function BodyWheel() {
           <ellipse cx="100" cy="36" rx="21" ry="26" style={shape("head")} />
           <path
             d="M100 96 L100 150 M86 186 Q100 190 114 186"
-            stroke="#1f2a37"
+            style={{ stroke: "var(--ink)" }}
             strokeOpacity="0.1"
             strokeWidth="1.4"
             fill="none"
@@ -123,10 +123,10 @@ export function BodyWheel() {
       {done ? (
         <section role="status" className="animate-rise flex flex-col gap-2 rounded-[20px] bg-accent px-5 pt-5 pb-4 text-white">
           <span className="text-xs font-bold tracking-[0.1em] text-[#dceafb] uppercase">Today&apos;s result</span>
-          <p className="text-[28px] leading-tight font-extrabold tracking-tight">TODAY: SEND A FOOT PIC</p>
+          <p className="text-[28px] leading-tight font-extrabold tracking-tight">TODAY: MANDA FOTO PIE</p>
           <div className="mt-0.5 flex items-center justify-between gap-3">
             <span className="text-sm text-[#e7f0fc]">No appeals.</span>
-            <button type="button" onClick={spin} className="btn-secondary bg-white">
+            <button type="button" onClick={spin} className="btn-secondary bg-surface">
               Spin again
             </button>
           </div>

@@ -51,6 +51,16 @@ export function formatLongDate(iso: string): string {
   });
 }
 
+/** Fecha (YYYY-MM-DD, UTC) de hace n días. */
+export function daysAgoISO(n: number): string {
+  return new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+}
+
+/** Elige un elemento al azar (o null si la lista está vacía). */
+export function pickRandom<T>(list: T[]): T | null {
+  return list.length ? list[Math.floor(Math.random() * list.length)] : null;
+}
+
 export function hostOf(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, "");

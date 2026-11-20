@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getViewer } from "@/lib/dal";
-import type { Expense } from "@/lib/types";
+import type { Debt, DebtPayment, Expense } from "@/lib/types";
 import { LoadingList, NotMember, PageHeader, SkeletonBlock } from "@/components/ui";
 import { FinanceView } from "./finance-view";
 
@@ -37,12 +37,27 @@ async function FinanceData() {
     );
   }
 
-  const { data } = await viewer.supabase
-    .from("expenses")
-    .select("id, kind, description, amount, paid_by, split, created_at")
-    .order("created_at", { ascending: false });
+  const [{ data }, { data: debtRows }] = await Promise.all([
+    viewer.supabase
+      .from("expenses")
+      .select("id, kind, description, amount, paid_by, split, created_at")
+      .order("created_at", { ascending: false }),
+    viewer.supabase
+      .from("debts")
+      .select("id, description, total, debtor, notes, created_at, debt_payments(id, amount, paid_on, note, created_at)")
+      .order("created_at", { ascending: false }),
+  ]);
 
   const expenses = ((data ?? []) as Expense[]).map((e) => ({ ...e, amount: Number(e.amount) }));
 
-  return <FinanceView expenses={expenses} members={viewer.members} viewerEmail={viewer.email} />;
+  type DebtRow = Omit<Debt, "payments"> & { debt_payments: DebtPayment[] | null };
+  const debts: Debt[] = ((debtRows ?? []) as DebtRow[]).map(({ debt_payments, ...d }) => ({
+    ...d,
+    total: Number(d.total),
+    payments: (debt_payments ?? [])
+      .map((p) => ({ ...p, amount: Number(p.amount) }))
+      .sort((a, b) => b.paid_on.localeCompare(a.paid_on) || b.created_at.localeCompare(a.created_at)),
+  }));
+
+  return <FinanceView expenses={expenses} debts={debts} members={viewer.members} viewerEmail={viewer.email} />;
 }

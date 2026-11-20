@@ -29,6 +29,27 @@ export type Plan = {
   created_at: string;
 };
 
+export type DebtPayment = {
+  id: string;
+  amount: number;
+  /** YYYY-MM-DD */
+  paid_on: string;
+  note: string | null;
+  created_at: string;
+};
+
+/** Deuda que se paga por partes; va aparte del balance de gastos. */
+export type Debt = {
+  id: string;
+  description: string;
+  total: number;
+  /** Email de quien debe; el acreedor es el otro miembro. */
+  debtor: string;
+  notes: string | null;
+  created_at: string;
+  payments: DebtPayment[];
+};
+
 export type Expense = {
   id: string;
   kind: "expense" | "settle";

@@ -16,7 +16,11 @@ App web privada para una pareja (Andres y Toti). Se usa sobre todo desde el tel�
 - **Tailwind CSS 4**. Los tokens están en `src/app/globals.css` y se usan como utilidades
   (`bg-surface`, `text-muted`, `border-line`, `bg-sky`, `bg-accent`, `bg-peach`…). Clases propias:
   `.card`, `.eyebrow`, `.field`, `.input`, `.btn-primary`, `.btn-secondary`, `.toggle`
-  (usa `aria-pressed`), `.icon-btn`. Solo tema claro.
+  (usa `aria-pressed`), `.icon-btn`.
+- **Tema claro/oscuro/sistema**: se guarda en `localStorage` (`src/lib/theme.ts`). Un script inline en
+  `<head>` (root layout) pone `data-theme` en `<html>` antes de pintar; los tokens oscuros están en
+  `:root[data-theme="dark"]`. **No uses colores fijos** (`bg-white`, `#hex`): usa tokens para que
+  funcione en los dos temas. En SVG, con `style={{ fill: "var(--…)" }}`.
 - **Supabase** (`@supabase/ssr`) para auth, base de datos y storage.
 
 ## Supabase
@@ -35,6 +39,14 @@ App web privada para una pareja (Andres y Toti). Se usa sobre todo desde el tel�
     miembro ve, crea, edita y borra (`expenses` no se edita, solo se borra). `wanted_by`, `suggested_by`
     y `paid_by` guardan el **email** del miembro (`wanted_by` null = los dos). Una política extra en
     `storage.objects` deja ver las fotos de la wishlist a los dos.
+  - `0003_debts.sql`: `debts` (total, `debtor` = email de quien debe; el acreedor es el otro) y
+    `debt_payments` (pagos parciales). Van **aparte** del balance de `expenses`. El servidor no deja
+    pagar más de lo que falta.
+  - `0004_member_nickname.sql`: deja a cada uno editar su `members.name` (la UI ya no lo usa).
+  - `0005_notes_love_meter.sql`: `love_notes` (mensajes para el otro) y `love_meter` (1–5 corazones,
+    una fila por persona por día; el "día" lo manda el teléfono según su zona horaria).
+  - `0006_nicknames.sql`: `nicknames` — sobrenombres que **cada uno le pone al otro**. En Home, el
+    saludo muestra uno al azar de los que te puso tu churri (o tu `members.name` si no hay).
 - Las server actions siempre verifican con `requireMember()` (`src/lib/dal.ts`) y validan todo de nuevo;
   después llaman a `refresh()` de `next/cache` para que la pantalla se actualice.
 - Login con correo y contraseña (`signInWithPassword`). No hay registro en la app: los usuarios se crean
@@ -54,7 +66,8 @@ App web privada para una pareja (Andres y Toti). Se usa sobre todo desde el tel�
   hamburguesa (`<dialog>`) y `Fab`. `useOpenMenu()` abre el menú desde cualquier pantalla.
 - `src/components/sheet.tsx`: hoja inferior con `<dialog>` nativo (foco, Escape, tocar fuera).
 - Una carpeta por sección en `src/app/(app)/`: `page.tsx` (Home), `wishlist/`, `wheel/`, `plans/`,
-  `body/`, `finance/`. Las que tienen datos llevan `page.tsx` (server), `*-view.tsx` (client) y `actions.ts`.
+  `body/`, `finance/`, `settings/` (sobrenombres para el otro y tema). Home además tiene
+  `love-section.tsx` (nota para el otro y medidor de corazones). Las que tienen datos llevan `page.tsx` (server), `*-view.tsx` (client) y `actions.ts`.
 - `src/app/actions.ts`: `signOut`. `src/app/login/`: página y action de login.
 - `src/app/manifest.ts` + `public/icons/`: PWA.
 
@@ -79,11 +92,12 @@ Secciones:
 3. **Wheel**: escribes las opciones, giras y sale una al azar (aleatoria de verdad, `crypto.getRandomValues`).
 4. **Plans**: cosas para hacer juntos. Pestañas Ideas (sin fecha), Scheduled (con fecha) y Done.
    Cada plan tiene lugar, notas y quién lo propuso.
-5. **Body** (menú): silueta humana que va iluminando sus partes como una ruleta, pero **siempre** termina
-   en el pie y muestra "TODAY: SEND A FOOT PIC". Es una broma interna: el resultado está amañado
+5. **Send** (menú, ruta `/body`): silueta humana que va iluminando sus partes como una ruleta, pero **siempre** termina
+   en el pie y muestra "TODAY: MANDA FOTO PIEC". Es una broma interna: el resultado está amañado
    a propósito, no es un bug.
 6. **Finance** (menú): quién le debe a quién. Gastos con quién pagó y si se divide 50/50 o se debe completo,
-   saldo neto, "Settle up" e historial.
+   saldo neto, "Settle up" e historial. Además, **Debts**: deudas que se pagan por partes (p. ej. una
+   computadora vendida), con barra de progreso, pagos con fecha y "Pay the rest".
 
 ## Comandos
 

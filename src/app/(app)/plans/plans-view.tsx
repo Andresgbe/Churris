@@ -58,7 +58,7 @@ export function PlansView({
               role="tab"
               aria-selected={selected}
               onClick={() => setTab(t.key)}
-              className={`min-h-10 rounded-xl text-sm font-bold ${selected ? "bg-white shadow-sm" : ""}`}
+              className={`min-h-10 rounded-xl text-sm font-bold ${selected ? "bg-surface shadow-sm" : ""}`}
             >
               {t.label}{" "}
               <span className="font-semibold text-muted">{plans.filter((p) => statusOf(p) === t.key).length}</span>
