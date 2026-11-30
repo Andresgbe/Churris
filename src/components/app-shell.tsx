@@ -11,6 +11,7 @@ import {
   CloseIcon,
   HomeIcon,
   MenuIcon,
+  MusicIcon,
   SettingsIcon,
   WalletIcon,
   WheelIcon,
@@ -32,6 +33,7 @@ const TABS = [
 ] as const;
 
 const MORE = [
+  { href: "/churris-space", label: "Churris Space", hint: "Our song", Icon: MusicIcon },
   { href: "/body", label: "Send", hint: "The body wheel", Icon: BodyIcon },
   { href: "/finance", label: "Finance", hint: "Who owes who", Icon: WalletIcon },
 ] as const;

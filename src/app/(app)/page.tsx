@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getViewer } from "@/lib/dal";
 import { BagIcon, CalendarIcon, ChevronRightIcon, WheelIcon } from "@/components/icons";
 import { OpenMenuButton } from "./open-menu-button";
+import { DaysTogether } from "./days-together";
 import { LoveSection, type MeterRow, type Note } from "./love-section";
 import { SkeletonBlock } from "@/components/ui";
 import { connection } from "next/server";
@@ -43,6 +44,7 @@ export default function HomePage() {
           </Suspense>
         </h1>
         <p className="mt-2.5 text-base text-ink-soft">What are we doing today?</p>
+        <DaysTogether />
       </section>
 
       <section aria-labelledby="sections" className="flex flex-col gap-2.5">

@@ -138,3 +138,10 @@ export const PhotoIcon =(p: IconProps) => (
     <path d="m21 16-5-5-8 8" />
   </Icon>
 );
+export const MusicIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M9 18V5l12-2v13" />
+    <circle cx="6" cy="18" r="3" />
+    <circle cx="18" cy="16" r="3" />
+  </Icon>
+);

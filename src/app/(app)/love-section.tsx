@@ -72,7 +72,6 @@ function NoteCard({
   return (
     <section aria-labelledby="note-title" className="card flex flex-col gap-3 p-4">
       <h2 id="note-title" className="eyebrow">
-        A note for you
       </h2>
       {partnerNote ? (
         <figure className="flex flex-col gap-2">
@@ -85,7 +84,7 @@ function NoteCard({
           </figcaption>
         </figure>
       ) : (
-        <p className="text-[15px] text-muted">{partnerName} hasn&apos;t left you a note yet.</p>
+       <></>
       )}
 
       {myNote && (
