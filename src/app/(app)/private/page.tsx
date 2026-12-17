@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { LoadingList, NotMember, PageHeader } from "@/components/ui";
 import { getViewer } from "@/lib/dal";
 import { isVaultUnlocked } from "@/lib/private-vault";
-import type { PrivateCategory, PrivateDare, PrivateEntry } from "@/lib/types";
+import type { PrivateCategory, PrivateDare, PrivateDareCategory, PrivateEntry } from "@/lib/types";
 import { LockScreen } from "./lock-screen";
 import { PrivateView } from "./private-view";
 
@@ -38,7 +38,7 @@ async function PrivateData() {
     return <LockScreen hasPasscode={hasPasscode} />;
   }
 
-  const [catsRes, entriesRes, daresRes] = await Promise.all([
+  const [catsRes, entriesRes, dareCatsRes, daresRes] = await Promise.all([
     viewer.supabase
       .from("private_categories")
       .select("id, name, in_wheel, created_at")
@@ -48,8 +48,12 @@ async function PrivateData() {
       .select("id, category_id, title, notes, in_wheel, created_at")
       .order("created_at", { ascending: true }),
     viewer.supabase
+      .from("private_dare_categories")
+      .select("id, name, in_wheel, created_at")
+      .order("created_at", { ascending: true }),
+    viewer.supabase
       .from("private_dares")
-      .select("id, title, in_wheel, created_at")
+      .select("id, category_id, for_who, title, in_wheel, created_at")
       .order("created_at", { ascending: true }),
   ]);
 
@@ -71,7 +75,15 @@ async function PrivateData() {
     entries: byCategory.get(cat.id) ?? [],
   }));
 
+  const dareCategories = (dareCatsRes.data ?? []) as PrivateDareCategory[];
   const dares = (daresRes.data ?? []) as PrivateDare[];
 
-  return <PrivateView categories={categories} uncategorizedEntries={uncategorizedEntries} dares={dares} />;
+  return (
+    <PrivateView
+      categories={categories}
+      uncategorizedEntries={uncategorizedEntries}
+      dareCategories={dareCategories}
+      dares={dares}
+    />
+  );
 }

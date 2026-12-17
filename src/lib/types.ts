@@ -77,8 +77,19 @@ export type PrivateCategory = {
   entries: PrivateEntry[];
 };
 
+export type DareTarget = "A" | "T" | "both";
+
+export type PrivateDareCategory = {
+  id: string;
+  name: string;
+  in_wheel: boolean;
+  created_at: string;
+};
+
 export type PrivateDare = {
   id: string;
+  category_id: string | null;
+  for_who: DareTarget;
   title: string;
   in_wheel: boolean;
   created_at: string;

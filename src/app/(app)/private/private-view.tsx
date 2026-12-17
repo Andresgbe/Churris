@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { ChevronDownIcon, ChevronRightIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
-import type { PrivateCategory, PrivateDare, PrivateEntry } from "@/lib/types";
+import type { PrivateCategory, PrivateDare, PrivateDareCategory, PrivateEntry } from "@/lib/types";
 import {
   createCategory,
   createEntry,
@@ -20,10 +20,12 @@ type Tab = "list" | "wheel" | "reto";
 export function PrivateView({
   categories,
   uncategorizedEntries,
+  dareCategories,
   dares,
 }: {
   categories: PrivateCategory[];
   uncategorizedEntries: PrivateEntry[];
+  dareCategories: PrivateDareCategory[];
   dares: PrivateDare[];
 }) {
   const [tab, setTab] = useState<Tab>("list");
@@ -73,7 +75,7 @@ export function PrivateView({
       </div>
 
       {tab === "reto" ? (
-        <RetoView dares={dares} />
+        <RetoView dareCategories={dareCategories} dares={dares} />
       ) : tab === "wheel" ? (
         <PrivateWheel categories={categories} uncategorizedEntries={uncategorizedEntries} />
       ) : (

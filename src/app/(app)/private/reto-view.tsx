@@ -1,9 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ChevronDownIcon, ChevronRightIcon, PlusIcon, TrashIcon } from "@/components/icons";
-import type { PrivateDare } from "@/lib/types";
-import { createDare, deleteDare, toggleDareWheel } from "./actions";
+import { ChevronDownIcon, ChevronRightIcon, CloseIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import type { DareTarget, PrivateDare, PrivateDareCategory } from "@/lib/types";
+import {
+  createDare,
+  createDareCategory,
+  deleteDare,
+  deleteDareCategory,
+  toggleDareCategoryWheel,
+  toggleDareWheel,
+  updateDareTarget,
+} from "./actions";
 
 function randomInt(max: number): number {
   const buf = new Uint32Array(1);
@@ -11,74 +19,282 @@ function randomInt(max: number): number {
   return buf[0] % max;
 }
 
-export function RetoView({ dares }: { dares: PrivateDare[] }) {
+type GameMode = "all" | "categories";
+type PlayerFilter = "all" | "A" | "T";
+
+const TARGET_LABEL: Record<DareTarget, string> = {
+  both: "Ambos",
+  A: "Solo A",
+  T: "Solo T",
+};
+
+const NEXT_TARGET: Record<DareTarget, DareTarget> = {
+  both: "A",
+  A: "T",
+  T: "both",
+};
+
+export function RetoView({
+  dareCategories,
+  dares,
+}: {
+  dareCategories: PrivateDareCategory[];
+  dares: PrivateDare[];
+}) {
+  const [mode, setMode] = useState<GameMode>("all");
+  const [playerFilter, setPlayerFilter] = useState<PlayerFilter>("all");
   const [draft, setDraft] = useState("");
+  const [draftTarget, setDraftTarget] = useState<DareTarget>("both");
+  const [draftCategory, setDraftCategory] = useState<string>("");
+  const [newCatName, setNewCatName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [bankOpen, setBankOpen] = useState(false);
+
+  // Dado aleatorio (A vs T)
+  const [diceRolling, setDiceRolling] = useState(false);
+  const [starter, setStarter] = useState<"A" | "T" | null>(null);
+  const [diceFace, setDiceFace] = useState<"A" | "T">("A");
+
+  // Ruleta tipo escáner
   const [spinning, setSpinning] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [winner, setWinner] = useState<PrivateDare | null>(null);
-  const [pending, startTransition] = useTransition();
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const active = dares.filter((d) => d.in_wheel);
-  const inactive = dares.filter((d) => !d.in_wheel);
+  const [pending, startTransition] = useTransition();
+  const scanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const diceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
+      if (scanTimerRef.current) clearTimeout(scanTimerRef.current);
+      if (diceTimerRef.current) clearTimeout(diceTimerRef.current);
     };
   }, []);
 
+  const enabledCategoryIds = new Set(dareCategories.filter((c) => c.in_wheel).map((c) => c.id));
+  const categoryNameById = new Map(dareCategories.map((c) => [c.id, c.name]));
+
+  // Retos elegibles según modalidad (todas vs por categorías) y jugador (A, T o ambos)
+  const pool = dares.filter((d) => {
+    if (!d.in_wheel) return false;
+    if (mode === "categories") {
+      if (!d.category_id || !enabledCategoryIds.has(d.category_id)) return false;
+    }
+    if (playerFilter === "A") return d.for_who === "A" || d.for_who === "both";
+    if (playerFilter === "T") return d.for_who === "T" || d.for_who === "both";
+    return true;
+  });
+
+  const inactiveCount = dares.filter((d) => !d.in_wheel).length;
+
+  function rollDice() {
+    if (diceRolling) return;
+    setDiceRolling(true);
+    setStarter(null);
+    const result: "A" | "T" = randomInt(2) === 0 ? "A" : "T";
+    const totalFlips = 9;
+    let step = 0;
+
+    function flip() {
+      setDiceFace(step % 2 === 0 ? "A" : "T");
+      if (step >= totalFlips) {
+        setDiceFace(result);
+        setStarter(result);
+        setDiceRolling(false);
+        return;
+      }
+      step += 1;
+      diceTimerRef.current = setTimeout(flip, 65 + step * 18);
+    }
+
+    flip();
+  }
+
   function startScan() {
-    if (active.length < 2 || spinning) return;
+    if (pool.length < 2 || spinning) return;
     setWinner(null);
     setSpinning(true);
 
-    const winnerIdx = randomInt(active.length);
+    const winnerIdx = randomInt(pool.length);
     const totalSteps = 22 + randomInt(8);
-    // Terminar exactamente en winnerIdx al dar el último paso.
-    const startIdx = ((winnerIdx - (totalSteps % active.length)) + active.length) % active.length;
+    const startIdx = ((winnerIdx - (totalSteps % pool.length)) + pool.length) % pool.length;
     let step = 0;
 
     function tick() {
-      const idx = (startIdx + step) % active.length;
-      setHighlightedId(active[idx].id);
+      const idx = (startIdx + step) % pool.length;
+      setHighlightedId(pool[idx].id);
 
       if (step >= totalSteps) {
         setSpinning(false);
-        setWinner(active[winnerIdx]);
+        setWinner(pool[winnerIdx]);
         return;
       }
 
       step += 1;
       const progress = step / totalSteps;
       const delay = Math.round(55 + Math.pow(progress, 2.4) * 320);
-      timerRef.current = setTimeout(tick, delay);
+      scanTimerRef.current = setTimeout(tick, delay);
     }
 
     tick();
   }
 
-  function handleAdd(e: React.FormEvent) {
+  function handleAddDare(e: React.FormEvent) {
     e.preventDefault();
     const title = draft.trim();
     if (!title) return;
     setError(null);
     startTransition(async () => {
-      const res = await createDare(title);
+      const res = await createDare(title, draftTarget, draftCategory || null);
       if (res.error) setError(res.error);
       else setDraft("");
     });
   }
 
-  const currentHighlighted = active.find((d) => d.id === highlightedId) ?? null;
+  function handleAddCategory(e: React.FormEvent) {
+    e.preventDefault();
+    const name = newCatName.trim();
+    if (!name) return;
+    setError(null);
+    startTransition(async () => {
+      const res = await createDareCategory(name);
+      if (res.error) setError(res.error);
+      else setNewCatName("");
+    });
+  }
+
+  const currentHighlighted = pool.find((d) => d.id === highlightedId) ?? null;
 
   return (
     <div className="flex flex-col gap-4 rounded-3xl border border-rose-500/35 bg-gradient-to-b from-[#2b0912] via-[#1c070d] to-[#120408] p-4 text-rose-50 shadow-[0_14px_40px_rgba(225,29,72,0.22)]">
       <div className="flex flex-col gap-1 text-center">
         <p className="text-[11px] font-extrabold tracking-[0.2em] text-rose-400 uppercase">Reto o Reto</p>
         <h2 className="text-xl font-extrabold tracking-tight text-white">A ver qué tan atrevidos son…</h2>
+      </div>
+
+      {/* Dado aleatorio: quién empieza */}
+      <div className="flex items-center justify-between gap-2 rounded-2xl border border-rose-500/25 bg-black/35 px-3.5 py-2.5">
+        <div className="flex items-center gap-2.5">
+          <span
+            className={`flex size-9 items-center justify-center rounded-xl border text-sm font-extrabold transition-transform ${
+              diceRolling
+                ? "scale-110 border-rose-300 bg-rose-600 text-white"
+                : starter
+                  ? "border-rose-400/60 bg-rose-600/35 text-white"
+                  : "border-rose-500/30 bg-rose-950/60 text-rose-200"
+            }`}
+          >
+            {diceRolling || starter ? diceFace : "?"}
+          </span>
+          <div className="flex flex-col">
+            <span className="text-xs font-bold text-rose-100">
+              {diceRolling ? "Tirando dado…" : starter ? `Empieza ${starter}` : "¿Quién empieza?"}
+            </span>
+            <span className="text-[11px] text-rose-200/60">Dado aleatorio A o T</span>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={rollDice}
+          disabled={diceRolling}
+          className="min-h-9 rounded-xl border border-rose-400/40 bg-rose-600/30 px-3 text-xs font-bold text-rose-100 hover:bg-rose-600/50 disabled:opacity-50"
+        >
+          {diceRolling ? "…" : starter ? "Tirar otra vez" : "Tirar dado"}
+        </button>
+      </div>
+
+      {/* Modalidad + Turno (A / T / Todos) */}
+      <div className="flex flex-col gap-2">
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            disabled={spinning}
+            onClick={() => {
+              setMode("all");
+              setWinner(null);
+            }}
+            className={`min-h-10 rounded-xl border px-2 text-xs font-bold transition ${
+              mode === "all"
+                ? "border-rose-400 bg-rose-600 text-white"
+                : "border-rose-500/25 bg-black/30 text-rose-200/75"
+            }`}
+          >
+            Todas las entries
+          </button>
+          <button
+            type="button"
+            disabled={spinning}
+            onClick={() => {
+              setMode("categories");
+              setWinner(null);
+            }}
+            className={`min-h-10 rounded-xl border px-2 text-xs font-bold transition ${
+              mode === "categories"
+                ? "border-rose-400 bg-rose-600 text-white"
+                : "border-rose-500/25 bg-black/30 text-rose-200/75"
+            }`}
+          >
+            Por categorías
+          </button>
+        </div>
+
+        <div className="grid grid-cols-3 gap-1.5">
+          {(
+            [
+              { id: "A", label: "Para A" },
+              { id: "T", label: "Para T" },
+              { id: "all", label: "Todos" },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              disabled={spinning}
+              onClick={() => {
+                setPlayerFilter(item.id);
+                setWinner(null);
+              }}
+              className={`min-h-9 rounded-xl border px-2 text-xs font-bold transition ${
+                playerFilter === item.id
+                  ? "border-rose-300/70 bg-rose-500/35 text-white"
+                  : "border-rose-500/20 bg-black/25 text-rose-200/70"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {mode === "categories" && (
+          <div className="flex flex-wrap gap-1.5 rounded-2xl border border-rose-500/20 bg-black/25 p-2.5">
+            {dareCategories.length === 0 ? (
+              <p className="text-xs text-rose-200/65">
+                No hay categorías todavía. Créalas abajo en el Banco de retos.
+              </p>
+            ) : (
+              dareCategories.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  disabled={spinning || pending}
+                  onClick={() =>
+                    startTransition(async () => {
+                      setWinner(null);
+                      await toggleDareCategoryWheel(cat.id, !cat.in_wheel);
+                    })
+                  }
+                  className={`min-h-8 rounded-full border px-3 text-xs font-semibold transition ${
+                    cat.in_wheel
+                      ? "border-rose-400 bg-rose-600/45 text-white"
+                      : "border-rose-500/20 bg-black/30 text-rose-200/50"
+                  }`}
+                >
+                  {cat.name}
+                </button>
+              ))
+            )}
+          </div>
+        )}
       </div>
 
       {/* Escenario tipo ruleta-escáner */}
@@ -90,9 +306,14 @@ export function RetoView({ dares }: { dares: PrivateDare[] }) {
         <div className="relative flex min-h-24 flex-col items-center justify-center gap-1.5">
           {winner ? (
             <>
-              <span className="rounded-full bg-rose-600/30 px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-rose-200 uppercase">
-                Reto elegido
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="rounded-full bg-rose-600/35 px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-rose-200 uppercase">
+                  Reto elegido
+                </span>
+                <span className="rounded-full border border-rose-400/35 px-2 py-0.5 text-[11px] font-semibold text-rose-200">
+                  {TARGET_LABEL[winner.for_who]}
+                </span>
+              </div>
               <p className="text-lg leading-snug font-extrabold text-white break-words">{winner.title}</p>
             </>
           ) : spinning && currentHighlighted ? (
@@ -102,16 +323,16 @@ export function RetoView({ dares }: { dares: PrivateDare[] }) {
             </>
           ) : (
             <p className="text-sm text-rose-200/75">
-              {active.length < 2
-                ? "Agrega al menos 2 retos activos para girar."
-                : `${active.length} retos listos. Toca el botón y atrévanse.`}
+              {pool.length < 2
+                ? "Se necesitan al menos 2 retos elegibles para girar."
+                : `${pool.length} retos listos. Toca el botón y atrévanse.`}
             </p>
           )}
         </div>
 
-        {active.length > 0 && (
+        {pool.length > 0 && (
           <div className="relative mt-3 flex flex-wrap justify-center gap-1.5">
-            {active.map((dare) => {
+            {pool.map((dare) => {
               const isLit = dare.id === highlightedId;
               return (
                 <span
@@ -134,7 +355,7 @@ export function RetoView({ dares }: { dares: PrivateDare[] }) {
         <button
           type="button"
           onClick={startScan}
-          disabled={active.length < 2 || spinning}
+          disabled={pool.length < 2 || spinning}
           className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-rose-600 px-4 text-sm font-extrabold text-white shadow-[0_8px_24px_rgba(225,29,72,0.4)] transition hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-45"
         >
           {spinning ? "Recorriendo retos…" : "Girar Reto o Reto"}
@@ -158,28 +379,59 @@ export function RetoView({ dares }: { dares: PrivateDare[] }) {
         )}
       </div>
 
-      {/* Agregar nuevo reto */}
-      <form onSubmit={handleAdd} className="flex gap-2 border-t border-rose-500/20 pt-3">
-        <label htmlFor="new-dare" className="sr-only">
-          Nuevo reto
-        </label>
-        <input
-          id="new-dare"
-          type="text"
-          maxLength={200}
-          className="min-h-11 min-w-0 flex-1 rounded-xl border border-rose-500/30 bg-black/40 px-3 text-sm text-white placeholder:text-rose-200/45 focus:border-rose-400 focus:outline-none"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="Escribe un reto nuevo…"
-        />
-        <button
-          type="submit"
-          disabled={pending || !draft.trim()}
-          className="flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-rose-600/85 px-3.5 text-xs font-bold text-white hover:bg-rose-500 disabled:opacity-45"
-        >
-          <PlusIcon size={14} />
-          <span>Add</span>
-        </button>
+      {/* Agregar reto rápido */}
+      <form onSubmit={handleAddDare} className="flex flex-col gap-2 border-t border-rose-500/20 pt-3">
+        <div className="flex gap-2">
+          <label htmlFor="new-dare" className="sr-only">
+            Nuevo reto
+          </label>
+          <input
+            id="new-dare"
+            type="text"
+            maxLength={200}
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-rose-500/30 bg-black/40 px-3 text-sm text-white placeholder:text-rose-200/45 focus:border-rose-400 focus:outline-none"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Escribe un reto nuevo…"
+          />
+          <button
+            type="submit"
+            disabled={pending || !draft.trim()}
+            className="flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-rose-600/85 px-3.5 text-xs font-bold text-white hover:bg-rose-500 disabled:opacity-45"
+          >
+            <PlusIcon size={14} />
+            <span>Add</span>
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Quién puede hacer este reto"
+            value={draftTarget}
+            onChange={(e) => setDraftTarget(e.target.value as DareTarget)}
+            className="min-h-9 rounded-xl border border-rose-500/25 bg-black/40 px-2.5 text-xs font-semibold text-rose-100 focus:border-rose-400 focus:outline-none"
+          >
+            <option value="both">Ambos (A y T)</option>
+            <option value="A">Solo A</option>
+            <option value="T">Solo T</option>
+          </select>
+
+          {dareCategories.length > 0 && (
+            <select
+              aria-label="Categoría del reto"
+              value={draftCategory}
+              onChange={(e) => setDraftCategory(e.target.value)}
+              className="min-h-9 min-w-0 flex-1 rounded-xl border border-rose-500/25 bg-black/40 px-2.5 text-xs font-semibold text-rose-100 focus:border-rose-400 focus:outline-none"
+            >
+              <option value="">Sin categoría</option>
+              {dareCategories.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
       </form>
 
       {error && (
@@ -188,7 +440,7 @@ export function RetoView({ dares }: { dares: PrivateDare[] }) {
         </p>
       )}
 
-      {/* Banco colapsable de retos */}
+      {/* Banco colapsable de retos y categorías */}
       <div className="rounded-2xl border border-rose-500/20 bg-black/30 p-3">
         <button
           type="button"
@@ -197,7 +449,7 @@ export function RetoView({ dares }: { dares: PrivateDare[] }) {
           className="flex w-full items-center justify-between gap-2 text-left"
         >
           <span className="text-xs font-bold text-rose-200">
-            Banco de retos ({active.length} activos{inactive.length > 0 ? `, ${inactive.length} off` : ""})
+            Banco y categorías ({dares.length} retos{inactiveCount > 0 ? `, ${inactiveCount} off` : ""})
           </span>
           <span className="flex size-6 items-center justify-center rounded-md bg-rose-950/80 text-rose-300">
             {bankOpen ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
@@ -205,47 +457,115 @@ export function RetoView({ dares }: { dares: PrivateDare[] }) {
         </button>
 
         {bankOpen && (
-          <div className="mt-2.5 flex flex-col divide-y divide-rose-500/15 border-t border-rose-500/15 pt-1">
-            {dares.length === 0 ? (
-              <p className="py-2 text-xs text-rose-200/60">Todavía no hay retos en el banco.</p>
-            ) : (
-              dares.map((dare) => (
-                <div key={dare.id} className="flex items-center justify-between gap-2 py-2">
-                  <span className="min-w-0 flex-1 text-xs font-medium text-rose-50 break-words">{dare.title}</span>
-                  <div className="flex shrink-0 items-center gap-1.5">
+          <div className="mt-3 flex flex-col gap-3 border-t border-rose-500/15 pt-3">
+            <form onSubmit={handleAddCategory} className="flex gap-2">
+              <label htmlFor="new-dare-cat" className="sr-only">
+                Nueva categoría de reto
+              </label>
+              <input
+                id="new-dare-cat"
+                type="text"
+                maxLength={80}
+                className="min-h-9 min-w-0 flex-1 rounded-xl border border-rose-500/25 bg-black/40 px-2.5 text-xs text-white placeholder:text-rose-200/45 focus:border-rose-400 focus:outline-none"
+                value={newCatName}
+                onChange={(e) => setNewCatName(e.target.value)}
+                placeholder="Nueva categoría de reto…"
+              />
+              <button
+                type="submit"
+                disabled={pending || !newCatName.trim()}
+                className="min-h-9 shrink-0 rounded-xl border border-rose-400/35 bg-rose-600/35 px-3 text-xs font-bold text-white disabled:opacity-45"
+              >
+                Crear
+              </button>
+            </form>
+
+            {dareCategories.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {dareCategories.map((cat) => (
+                  <span
+                    key={cat.id}
+                    className="inline-flex items-center gap-1 rounded-full border border-rose-500/25 bg-rose-950/50 py-0.5 pr-1 pl-2.5 text-[11px] font-semibold text-rose-100"
+                  >
+                    <span>{cat.name}</span>
                     <button
                       type="button"
-                      disabled={spinning || pending}
+                      aria-label={`Delete category ${cat.name}`}
+                      disabled={pending}
                       onClick={() =>
                         startTransition(async () => {
-                          await toggleDareWheel(dare.id, !dare.in_wheel);
+                          await deleteDareCategory(cat.id);
                         })
                       }
-                      className={`min-h-8 rounded-full border px-2.5 text-[11px] font-bold ${
-                        dare.in_wheel
-                          ? "border-rose-400/60 bg-rose-600/40 text-white"
-                          : "border-rose-500/20 text-rose-300/60"
-                      }`}
+                      className="flex size-5 items-center justify-center rounded-full text-rose-300/75 hover:bg-rose-900"
                     >
-                      {dare.in_wheel ? "In" : "Off"}
+                      <CloseIcon size={11} />
                     </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${dare.title}`}
-                      disabled={spinning || pending}
-                      onClick={() =>
-                        startTransition(async () => {
-                          await deleteDare(dare.id);
-                        })
-                      }
-                      className="flex size-8 items-center justify-center rounded-lg text-rose-300/70 hover:bg-rose-950 hover:text-rose-200"
-                    >
-                      <TrashIcon size={14} />
-                    </button>
-                  </div>
-                </div>
-              ))
+                  </span>
+                ))}
+              </div>
             )}
+
+            <div className="flex flex-col divide-y divide-rose-500/15 border-t border-rose-500/15 pt-1">
+              {dares.length === 0 ? (
+                <p className="py-2 text-xs text-rose-200/60">Todavía no hay retos en el banco.</p>
+              ) : (
+                dares.map((dare) => (
+                  <div key={dare.id} className="flex items-center justify-between gap-2 py-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium text-rose-50 break-words">{dare.title}</p>
+                      {dare.category_id && categoryNameById.get(dare.category_id) && (
+                        <p className="text-[10px] text-rose-300/65">{categoryNameById.get(dare.category_id)}</p>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={spinning || pending}
+                        title="Cambiar A / T / Ambos"
+                        onClick={() =>
+                          startTransition(async () => {
+                            await updateDareTarget(dare.id, NEXT_TARGET[dare.for_who]);
+                          })
+                        }
+                        className="min-h-8 rounded-full border border-rose-400/35 bg-rose-950/70 px-2 text-[10px] font-bold text-rose-100"
+                      >
+                        {TARGET_LABEL[dare.for_who]}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={spinning || pending}
+                        onClick={() =>
+                          startTransition(async () => {
+                            await toggleDareWheel(dare.id, !dare.in_wheel);
+                          })
+                        }
+                        className={`min-h-8 rounded-full border px-2 text-[10px] font-bold ${
+                          dare.in_wheel
+                            ? "border-rose-400/60 bg-rose-600/40 text-white"
+                            : "border-rose-500/20 text-rose-300/60"
+                        }`}
+                      >
+                        {dare.in_wheel ? "In" : "Off"}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${dare.title}`}
+                        disabled={spinning || pending}
+                        onClick={() =>
+                          startTransition(async () => {
+                            await deleteDare(dare.id);
+                          })
+                        }
+                        className="flex size-8 items-center justify-center rounded-lg text-rose-300/70 hover:bg-rose-950 hover:text-rose-200"
+                      >
+                        <TrashIcon size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         )}
       </div>

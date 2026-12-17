@@ -184,13 +184,63 @@ export async function toggleEntryWheel(id: string, inWheel: boolean): Promise<Ac
   return {};
 }
 
-export async function createDare(title: string): Promise<ActionResult> {
+export async function createDareCategory(name: string): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const cleaned = clean(name, 80);
+  if (!cleaned) return { error: "Write a category name." };
+
+  const { error } = await supabase.from("private_dare_categories").insert({ name: cleaned });
+  if (error) return { error: "Couldn't create category. Try again." };
+
+  refresh();
+  return {};
+}
+
+export async function deleteDareCategory(id: string): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const { error } = await supabase.from("private_dare_categories").delete().eq("id", id);
+  if (error) return { error: "Couldn't delete category. Try again." };
+
+  refresh();
+  return {};
+}
+
+export async function toggleDareCategoryWheel(id: string, inWheel: boolean): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const { error } = await supabase.from("private_dare_categories").update({ in_wheel: Boolean(inWheel) }).eq("id", id);
+  if (error) return { error: "Couldn't update category. Try again." };
+
+  refresh();
+  return {};
+}
+
+export async function createDare(
+  title: string,
+  forWho: "A" | "T" | "both" = "both",
+  categoryId: string | null = null
+): Promise<ActionResult> {
   const { supabase } = await requireUnlockedMember();
   const cleaned = clean(title, 200);
   if (!cleaned) return { error: "Write a dare first." };
+  const validTarget = forWho === "A" || forWho === "T" ? forWho : "both";
+  const resolvedCat = categoryId && categoryId.trim() ? categoryId.trim() : null;
 
-  const { error } = await supabase.from("private_dares").insert({ title: cleaned });
+  const { error } = await supabase.from("private_dares").insert({
+    title: cleaned,
+    for_who: validTarget,
+    category_id: resolvedCat,
+  });
   if (error) return { error: "Couldn't add dare. Try again." };
+
+  refresh();
+  return {};
+}
+
+export async function updateDareTarget(id: string, forWho: "A" | "T" | "both"): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const validTarget = forWho === "A" || forWho === "T" ? forWho : "both";
+  const { error } = await supabase.from("private_dares").update({ for_who: validTarget }).eq("id", id);
+  if (error) return { error: "Couldn't update dare. Try again." };
 
   refresh();
   return {};
