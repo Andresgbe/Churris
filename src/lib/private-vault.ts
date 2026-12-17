@@ -67,7 +67,6 @@ export async function setVaultUnlockedCookie(email: string): Promise<void> {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/private",
-    maxAge: Math.floor(SESSION_TTL_MS / 1000),
   });
 }
 

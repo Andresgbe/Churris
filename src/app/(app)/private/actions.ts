@@ -196,6 +196,18 @@ export async function createDareCategory(name: string): Promise<ActionResult> {
   return {};
 }
 
+export async function renameDareCategory(id: string, name: string): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const cleaned = clean(name, 80);
+  if (!cleaned) return { error: "Write a category name." };
+
+  const { error } = await supabase.from("private_dare_categories").update({ name: cleaned }).eq("id", id);
+  if (error) return { error: "Couldn't rename category. Try again." };
+
+  refresh();
+  return {};
+}
+
 export async function deleteDareCategory(id: string): Promise<ActionResult> {
   const { supabase } = await requireUnlockedMember();
   const { error } = await supabase.from("private_dare_categories").delete().eq("id", id);

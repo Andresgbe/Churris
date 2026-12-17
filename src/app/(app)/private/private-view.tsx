@@ -1,13 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { ChevronDownIcon, ChevronRightIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronDownIcon, ChevronRightIcon, LockIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import type { PrivateCategory, PrivateDare, PrivateDareCategory, PrivateEntry } from "@/lib/types";
 import {
   createCategory,
   createEntry,
   deleteCategory,
   deleteEntry,
+  lockVault,
   renameCategory,
   toggleCategoryWheel,
   toggleEntryWheel,
@@ -28,10 +30,39 @@ export function PrivateView({
   dareCategories: PrivateDareCategory[];
   dares: PrivateDare[];
 }) {
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>("list");
   const [newCategory, setNewCategory] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  // Bloquear automáticamente al salir de la app, minimizar o cambiar de sección.
+  useEffect(() => {
+    const sendLock = () => {
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon("/api/private/lock");
+      } else {
+        void fetch("/api/private/lock", { method: "POST", keepalive: true });
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        sendLock();
+      } else if (document.visibilityState === "visible") {
+        router.refresh();
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", sendLock);
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", sendLock);
+      sendLock();
+    };
+  }, [router]);
 
   function handleAddCategory(e: React.FormEvent) {
     e.preventDefault();
@@ -47,6 +78,18 @@ export function PrivateView({
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="flex justify-end">
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => startTransition(() => lockVault())}
+          className="btn-secondary flex min-h-9 items-center gap-1.5 px-3 text-xs"
+        >
+          <LockIcon size={13} />
+          <span>Lock</span>
+        </button>
+      </div>
+
       <div className="grid grid-cols-3 gap-2">
         <button
           type="button"
