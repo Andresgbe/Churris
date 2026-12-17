@@ -6,7 +6,6 @@ import { hostOf, isSafeUrl } from "@/lib/format";
 
 export type WishInput = {
   name: string;
-  price: number | null;
   description: string;
   whereToBuy: string;
   links: string[];
@@ -29,11 +28,6 @@ export async function saveWish(id: string | null, input: WishInput): Promise<Act
 
   const name = clean(input.name, 120);
   if (!name) return { error: "Give it a name." };
-
-  const price = input.price === null ? null : Number(input.price);
-  if (price !== null && (!Number.isFinite(price) || price < 0 || price >= 1e10)) {
-    return { error: "Check the price." };
-  }
 
   const links = (Array.isArray(input.links) ? input.links : [])
     .map((u) => clean(u, 500))
@@ -59,7 +53,6 @@ export async function saveWish(id: string | null, input: WishInput): Promise<Act
 
   const row = {
     name,
-    price,
     description: clean(input.description, 2000) || null,
     where_to_buy: clean(input.whereToBuy, 200) || null,
     links,

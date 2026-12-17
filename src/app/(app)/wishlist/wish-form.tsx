@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import type { Member } from "@/lib/types";
 import { createClient } from "@/lib/supabase/client";
 import { compressImage, extensionFor } from "@/lib/image";
-import { hostOf, isSafeUrl, parseAmount } from "@/lib/format";
+import { hostOf, isSafeUrl } from "@/lib/format";
 import { CloseIcon, PhotoIcon } from "@/components/icons";
 import { saveWish } from "./actions";
 import type { ViewItem } from "./wishlist-view";
@@ -30,7 +30,6 @@ export function WishForm({
 }) {
   const ids = useId();
   const [name, setName] = useState(item?.name ?? "");
-  const [price, setPrice] = useState(item?.price != null ? String(item.price) : "");
   const [description, setDescription] = useState(item?.description ?? "");
   const [whereToBuy, setWhereToBuy] = useState(item?.where_to_buy ?? "");
   const [links, setLinks] = useState<string[]>(item?.links.map((l) => l.url) ?? []);
@@ -84,9 +83,6 @@ export function WishForm({
     setError(null);
     if (!name.trim()) return setError("Give it a name.");
 
-    const priceValue = price.trim() ? parseAmount(price) : null;
-    if (price.trim() && priceValue === null) return setError("Check the price.");
-
     // Un link escrito pero sin tocar "Add" también se guarda.
     const pendingUrl = normalizeUrl(linkDraft);
     const allLinks = pendingUrl && isSafeUrl(pendingUrl) && !links.includes(pendingUrl) ? [...links, pendingUrl] : links;
@@ -111,7 +107,6 @@ export function WishForm({
     startTransition(async () => {
       const res = await saveWish(item?.id ?? null, {
         name,
-        price: priceValue,
         description,
         whereToBuy,
         links: allLinks,
@@ -174,29 +169,17 @@ export function WishForm({
         }}
       />
 
-      <div className="grid grid-cols-[2fr_1fr] gap-2.5">
-        <label className="field">
-          Name
-          <input
-            className="input"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={120}
-            placeholder="E.g. Wall clock"
-            required
-          />
-        </label>
-        <label className="field">
-          Price
-          <input
-            className="input"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-            inputMode="decimal"
-            placeholder="0"
-          />
-        </label>
-      </div>
+      <label className="field">
+        Name
+        <input
+          className="input"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={120}
+          placeholder="E.g. Wall clock"
+          required
+        />
+      </label>
 
       <label className="field">
         Description

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import type { Member, WishItem } from "@/lib/types";
-import { formatMoney, hostOf, isSafeUrl } from "@/lib/format";
+import { hostOf, isSafeUrl } from "@/lib/format";
 import { Fab } from "@/components/app-shell";
 import { Sheet } from "@/components/sheet";
 import {
@@ -116,10 +116,7 @@ export function WishlistView({
                   <span className={`text-[15px] leading-snug font-bold ${item.bought ? "line-through" : ""}`}>
                     {item.name}
                   </span>
-                  <span className="mt-auto flex items-center justify-between gap-1.5">
-                    <span className="text-[15px] font-extrabold">
-                      {item.price !== null ? formatMoney(item.price) : ""}
-                    </span>
+                  <span className="mt-auto flex items-center justify-end gap-1.5">
                     <span className="rounded-md bg-tile px-2 py-0.5 text-[11px] font-bold">
                       {nameOf(item.wanted_by)}
                     </span>
@@ -201,9 +198,6 @@ function Detail({
             <span className="rounded-md bg-ink px-2.5 py-0.5 text-xs font-bold text-background">Bought</span>
           )}
         </div>
-        {item.price !== null && (
-          <span className="text-xl font-extrabold text-accent-fg">{formatMoney(item.price)}</span>
-        )}
       </div>
 
       {item.description && (
