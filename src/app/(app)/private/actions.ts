@@ -1,0 +1,173 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { requireMember } from "@/lib/dal";
+import {
+  clearVaultUnlockedCookie,
+  hashPasscode,
+  isVaultUnlocked,
+  setVaultUnlockedCookie,
+  verifyPasscode,
+} from "@/lib/private-vault";
+
+export type ActionResult = { error?: string };
+
+function clean(value: unknown, max: number): string {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+async function requireUnlockedMember() {
+  const viewer = await requireMember();
+  const unlocked = await isVaultUnlocked(viewer.email);
+  if (!unlocked) throw new Error("Vault is locked");
+  return viewer;
+}
+
+export async function setupPasscode(passcode: string, confirm: string): Promise<ActionResult> {
+  const { supabase, email } = await requireMember();
+  const code = clean(passcode, 64);
+  const repeat = clean(confirm, 64);
+  if (code.length < 4) return { error: "Passcode must be at least 4 characters." };
+  if (code !== repeat) return { error: "Passcodes do not match." };
+
+  const { data: existing } = await supabase.from("private_vault").select("owner").eq("owner", email).maybeSingle();
+  if (existing) return { error: "A passcode is already set." };
+
+  const { error } = await supabase.from("private_vault").insert({
+    owner: email,
+    passcode_hash: hashPasscode(code),
+  });
+  if (error) return { error: "Couldn't save passcode. Try again." };
+
+  await setVaultUnlockedCookie(email);
+  refresh();
+  return {};
+}
+
+export async function unlockVault(passcode: string): Promise<ActionResult> {
+  const { supabase, email } = await requireMember();
+  const code = clean(passcode, 64);
+  if (!code) return { error: "Enter your passcode." };
+
+  const { data, error } = await supabase
+    .from("private_vault")
+    .select("passcode_hash")
+    .eq("owner", email)
+    .maybeSingle();
+  if (error || !data) return { error: "No passcode set yet." };
+
+  if (!verifyPasscode(code, data.passcode_hash as string)) {
+    return { error: "Wrong passcode." };
+  }
+
+  await setVaultUnlockedCookie(email);
+  refresh();
+  return {};
+}
+
+export async function lockVault(): Promise<void> {
+  await requireMember();
+  await clearVaultUnlockedCookie();
+  refresh();
+}
+
+export async function changePasscode(currentCode: string, nextCode: string, confirm: string): Promise<ActionResult> {
+  const { supabase, email } = await requireUnlockedMember();
+  const current = clean(currentCode, 64);
+  const next = clean(nextCode, 64);
+  const repeat = clean(confirm, 64);
+
+  if (next.length < 4) return { error: "New passcode must be at least 4 characters." };
+  if (next !== repeat) return { error: "New passcodes do not match." };
+
+  const { data } = await supabase.from("private_vault").select("passcode_hash").eq("owner", email).maybeSingle();
+  if (!data || !verifyPasscode(current, data.passcode_hash as string)) {
+    return { error: "Current passcode is incorrect." };
+  }
+
+  const { error } = await supabase
+    .from("private_vault")
+    .update({ passcode_hash: hashPasscode(next), updated_at: new Date().toISOString() })
+    .eq("owner", email);
+  if (error) return { error: "Couldn't update passcode. Try again." };
+
+  refresh();
+  return {};
+}
+
+export async function createCategory(name: string): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const cleaned = clean(name, 80);
+  if (!cleaned) return { error: "Give the category a name." };
+
+  const { error } = await supabase.from("private_categories").insert({ name: cleaned });
+  if (error) return { error: "Couldn't create category. Try again." };
+
+  refresh();
+  return {};
+}
+
+export async function renameCategory(id: string, name: string): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const cleaned = clean(name, 80);
+  if (!cleaned) return { error: "Give the category a name." };
+
+  const { error } = await supabase.from("private_categories").update({ name: cleaned }).eq("id", id);
+  if (error) return { error: "Couldn't rename category. Try again." };
+
+  refresh();
+  return {};
+}
+
+export async function deleteCategory(id: string): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const { error } = await supabase.from("private_categories").delete().eq("id", id);
+  if (error) return { error: "Couldn't delete category. Try again." };
+
+  refresh();
+  return {};
+}
+
+export async function toggleCategoryWheel(id: string, inWheel: boolean): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const { error } = await supabase.from("private_categories").update({ in_wheel: Boolean(inWheel) }).eq("id", id);
+  if (error) return { error: "Couldn't update wheel option. Try again." };
+
+  refresh();
+  return {};
+}
+
+export async function createEntry(categoryId: string, title: string, notes = ""): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const cleanedTitle = clean(title, 160);
+  if (!cleanedTitle) return { error: "Give the entry a title." };
+  const cleanedNotes = clean(notes, 1000) || null;
+
+  const { error } = await supabase.from("private_entries").insert({
+    category_id: categoryId,
+    title: cleanedTitle,
+    notes: cleanedNotes,
+  });
+  if (error) return { error: "Couldn't add entry. Try again." };
+
+  refresh();
+  return {};
+}
+
+export async function deleteEntry(id: string): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const { error } = await supabase.from("private_entries").delete().eq("id", id);
+  if (error) return { error: "Couldn't delete entry. Try again." };
+
+  refresh();
+  return {};
+}
+
+export async function toggleEntryWheel(id: string, inWheel: boolean): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const { error } = await supabase.from("private_entries").update({ in_wheel: Boolean(inWheel) }).eq("id", id);
+  if (error) return { error: "Couldn't update wheel option. Try again." };
+
+  refresh();
+  return {};
+}

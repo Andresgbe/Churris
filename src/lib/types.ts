@@ -59,3 +59,20 @@ export type Expense = {
   split: "half" | "full";
   created_at: string;
 };
+
+export type PrivateEntry = {
+  id: string;
+  category_id: string;
+  title: string;
+  notes: string | null;
+  in_wheel: boolean;
+  created_at: string;
+};
+
+export type PrivateCategory = {
+  id: string;
+  name: string;
+  in_wheel: boolean;
+  created_at: string;
+  entries: PrivateEntry[];
+};
