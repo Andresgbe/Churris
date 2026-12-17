@@ -333,3 +333,33 @@ export async function toggleDareSubentryWheel(id: string, inWheel: boolean): Pro
   refresh();
   return {};
 }
+
+export async function createDareRule(title: string): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const cleaned = clean(title, 200);
+  if (!cleaned) return { error: "Write a condition first." };
+
+  const { error } = await supabase.from("private_dare_rules").insert({ title: cleaned });
+  if (error) return { error: "Couldn't add condition. Try again." };
+
+  refresh();
+  return {};
+}
+
+export async function toggleDareRule(id: string, active: boolean): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const { error } = await supabase.from("private_dare_rules").update({ active: Boolean(active) }).eq("id", id);
+  if (error) return { error: "Couldn't update condition. Try again." };
+
+  refresh();
+  return {};
+}
+
+export async function deleteDareRule(id: string): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const { error } = await supabase.from("private_dare_rules").delete().eq("id", id);
+  if (error) return { error: "Couldn't delete condition. Try again." };
+
+  refresh();
+  return {};
+}

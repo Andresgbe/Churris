@@ -40,12 +40,16 @@ export function LockScreen({ hasPasscode }: { hasPasscode: boolean }) {
           <span>Passcode</span>
           <input
             type="password"
-            inputMode="text"
-            autoComplete={hasPasscode ? "current-password" : "new-password"}
-            className="input"
+            readOnly={hasPasscode}
+            inputMode={hasPasscode ? "none" : "text"}
+            tabIndex={hasPasscode ? -1 : undefined}
+            autoComplete={hasPasscode ? "off" : "new-password"}
+            className={`input ${hasPasscode ? "pointer-events-none select-none tracking-[0.35em]" : ""}`}
             value={passcode}
-            onChange={(e) => setPasscode(e.target.value)}
-            placeholder={hasPasscode ? "Enter passcode…" : "At least 4 characters"}
+            onChange={(e) => {
+              if (!hasPasscode) setPasscode(e.target.value);
+            }}
+            placeholder={hasPasscode ? "Use keypad below…" : "At least 4 characters"}
             required
           />
         </label>

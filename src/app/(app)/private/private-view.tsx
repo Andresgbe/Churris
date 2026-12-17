@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDownIcon, ChevronRightIcon, LockIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
-import type { PrivateCategory, PrivateDare, PrivateDareCategory, PrivateEntry } from "@/lib/types";
+import type { PrivateCategory, PrivateDare, PrivateDareCategory, PrivateDareRule, PrivateEntry } from "@/lib/types";
 import {
   createCategory,
   createEntry,
@@ -24,11 +24,13 @@ export function PrivateView({
   uncategorizedEntries,
   dareCategories,
   dares,
+  dareRules,
 }: {
   categories: PrivateCategory[];
   uncategorizedEntries: PrivateEntry[];
   dareCategories: PrivateDareCategory[];
   dares: PrivateDare[];
+  dareRules: PrivateDareRule[];
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("list");
@@ -118,7 +120,7 @@ export function PrivateView({
       </div>
 
       {tab === "reto" ? (
-        <RetoView dareCategories={dareCategories} dares={dares} />
+        <RetoView dareCategories={dareCategories} dares={dares} dareRules={dareRules} />
       ) : tab === "wheel" ? (
         <PrivateWheel categories={categories} uncategorizedEntries={uncategorizedEntries} />
       ) : (

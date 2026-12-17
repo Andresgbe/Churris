@@ -7,6 +7,7 @@ import type {
   PrivateCategory,
   PrivateDare,
   PrivateDareCategory,
+  PrivateDareRule,
   PrivateDareSubentry,
   PrivateEntry,
 } from "@/lib/types";
@@ -44,7 +45,7 @@ async function PrivateData() {
     return <LockScreen hasPasscode={hasPasscode} />;
   }
 
-  const [catsRes, entriesRes, dareCatsRes, daresRes, dareSubsRes] = await Promise.all([
+  const [catsRes, entriesRes, dareCatsRes, daresRes, dareSubsRes, dareRulesRes] = await Promise.all([
     viewer.supabase
       .from("private_categories")
       .select("id, name, in_wheel, created_at")
@@ -64,6 +65,10 @@ async function PrivateData() {
     viewer.supabase
       .from("private_dare_subentries")
       .select("id, dare_id, title, in_wheel, created_at")
+      .order("created_at", { ascending: true }),
+    viewer.supabase
+      .from("private_dare_rules")
+      .select("id, title, active, created_at")
       .order("created_at", { ascending: true }),
   ]);
 
@@ -98,12 +103,15 @@ async function PrivateData() {
     subentries: subsByDare.get(d.id) ?? [],
   }));
 
+  const dareRules = (dareRulesRes.data ?? []) as PrivateDareRule[];
+
   return (
     <PrivateView
       categories={categories}
       uncategorizedEntries={uncategorizedEntries}
       dareCategories={dareCategories}
       dares={dares}
+      dareRules={dareRules}
     />
   );
 }

@@ -94,6 +94,13 @@ export type PrivateDareSubentry = {
   created_at: string;
 };
 
+export type PrivateDareRule = {
+  id: string;
+  title: string;
+  active: boolean;
+  created_at: string;
+};
+
 export type PrivateDare = {
   id: string;
   category_id: string | null;
