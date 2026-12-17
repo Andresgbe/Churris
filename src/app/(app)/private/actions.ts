@@ -226,10 +226,19 @@ export async function toggleDareCategoryWheel(id: string, inWheel: boolean): Pro
   return {};
 }
 
+function parseMinutes(value: unknown): number | null | false {
+  if (value === null || value === undefined || value === "") return null;
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > 240) return false;
+  return n;
+}
+
 export async function createDare(
   title: string,
   forWho: "A" | "T" | "both" = "both",
-  categoryId: string | null = null
+  categoryId: string | null = null,
+  minMinutes: number | null = null,
+  maxMinutes: number | null = null
 ): Promise<ActionResult> {
   const { supabase } = await requireUnlockedMember();
   const cleaned = clean(title, 200);
@@ -237,10 +246,26 @@ export async function createDare(
   const validTarget = forWho === "A" || forWho === "T" ? forWho : "both";
   const resolvedCat = categoryId && categoryId.trim() ? categoryId.trim() : null;
 
+  const parsedMin = parseMinutes(minMinutes);
+  const parsedMax = parseMinutes(maxMinutes);
+  if (parsedMin === false || parsedMax === false) {
+    return { error: "Time must be between 1 and 240 minutes." };
+  }
+
+  let finalMin = parsedMin;
+  let finalMax = parsedMax;
+  if (finalMin !== null && finalMax === null) finalMax = finalMin;
+  if (finalMax !== null && finalMin === null) finalMin = finalMax;
+  if (finalMin !== null && finalMax !== null && finalMin > finalMax) {
+    return { error: "Min minutes cannot be greater than max minutes." };
+  }
+
   const { error } = await supabase.from("private_dares").insert({
     title: cleaned,
     for_who: validTarget,
     category_id: resolvedCat,
+    min_minutes: finalMin,
+    max_minutes: finalMax,
   });
   if (error) return { error: "Couldn't add dare. Try again." };
 

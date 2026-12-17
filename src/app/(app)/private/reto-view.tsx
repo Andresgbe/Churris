@@ -52,6 +52,8 @@ export function RetoView({
   const [draft, setDraft] = useState("");
   const [draftTarget, setDraftTarget] = useState<DareTarget>("both");
   const [draftCategory, setDraftCategory] = useState<string>("");
+  const [draftMinMinutes, setDraftMinMinutes] = useState<string>("");
+  const [draftMaxMinutes, setDraftMaxMinutes] = useState<string>("");
   const [newCatName, setNewCatName] = useState("");
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
   const [editingCatName, setEditingCatName] = useState("");
@@ -66,6 +68,7 @@ export function RetoView({
   const [spinning, setSpinning] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [winner, setWinner] = useState<PrivateDare | null>(null);
+  const [winnerMinutes, setWinnerMinutes] = useState<number | null>(null);
 
   // Segunda ruleta para sub-entradas del reto ganador (ej. "Beso" -> "En el cuello")
   const [subSpinning, setSubSpinning] = useState(false);
@@ -131,6 +134,7 @@ export function RetoView({
   function startScan() {
     if (pool.length < 2 || spinning || subSpinning) return;
     setWinner(null);
+    setWinnerMinutes(null);
     setSubWinner(null);
     setSubHighlightedId(null);
     setSpinning(true);
@@ -145,8 +149,16 @@ export function RetoView({
       setHighlightedId(pool[idx].id);
 
       if (step >= totalSteps) {
+        const chosen = pool[winnerIdx];
+        let pickedMinutes: number | null = null;
+        if (chosen.min_minutes !== null) {
+          const min = chosen.min_minutes;
+          const max = chosen.max_minutes ?? min;
+          pickedMinutes = min === max ? min : min + randomInt(max - min + 1);
+        }
         setSpinning(false);
-        setWinner(pool[winnerIdx]);
+        setWinner(chosen);
+        setWinnerMinutes(pickedMinutes);
         return;
       }
 
@@ -199,10 +211,16 @@ export function RetoView({
     const title = draft.trim();
     if (!title) return;
     setError(null);
+    const minVal = draftMinMinutes.trim() ? Number(draftMinMinutes) : null;
+    const maxVal = draftMaxMinutes.trim() ? Number(draftMaxMinutes) : null;
     startTransition(async () => {
-      const res = await createDare(title, draftTarget, draftCategory || null);
+      const res = await createDare(title, draftTarget, draftCategory || null, minVal, maxVal);
       if (res.error) setError(res.error);
-      else setDraft("");
+      else {
+        setDraft("");
+        setDraftMinMinutes("");
+        setDraftMaxMinutes("");
+      }
     });
   }
 
@@ -389,13 +407,18 @@ export function RetoView({
             <div className="relative flex min-h-24 flex-col items-center justify-center gap-1.5">
               {winner ? (
                 <>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center justify-center gap-1.5">
                     <span className="rounded-full bg-rose-600/35 px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-rose-200 uppercase">
                       Reto elegido
                     </span>
                     <span className="rounded-full border border-rose-400/35 px-2 py-0.5 text-[11px] font-semibold text-rose-200">
                       {TARGET_LABEL[winner.for_who]}
                     </span>
+                    {winnerMinutes !== null && (
+                      <span className="rounded-full border border-rose-300/50 bg-rose-500/30 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+                        {winnerMinutes} {winnerMinutes === 1 ? "minuto" : "minutos"}
+                      </span>
+                    )}
                   </div>
                   <p className="text-lg leading-snug font-extrabold text-white break-words">{winner.title}</p>
                 </>
@@ -641,12 +664,12 @@ export function RetoView({
               </button>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="flex flex-wrap items-center gap-2">
               <select
                 aria-label="Quién puede hacer este reto"
                 value={draftTarget}
                 onChange={(e) => setDraftTarget(e.target.value as DareTarget)}
-                className="min-h-11 w-full rounded-xl border border-rose-500/25 bg-black/40 px-3.5 text-sm font-semibold text-rose-100 focus:border-rose-400 focus:outline-none"
+                className="h-13 rounded-xl border border-rose-500/25 bg-black/40 px-3 text-sm font-semibold text-rose-100 focus:border-rose-400 focus:outline-none"
               >
                 <option value="both">Ambos (A y T)</option>
                 <option value="A">Solo A</option>
@@ -658,7 +681,7 @@ export function RetoView({
                   aria-label="Categoría del reto"
                   value={draftCategory}
                   onChange={(e) => setDraftCategory(e.target.value)}
-                  className="min-h-11 w-full min-w-0 rounded-xl border border-rose-500/25 bg-black/40 px-3.5 text-sm font-semibold text-rose-100 focus:border-rose-400 focus:outline-none"
+                  className="h-13 min-w-0 flex-1 rounded-xl border border-rose-500/25 bg-black/40 px-3 text-sm font-semibold text-rose-100 focus:border-rose-400 focus:outline-none"
                 >
                   <option value="">Sin categoría</option>
                   {dareCategories.map((cat) => (
@@ -668,6 +691,33 @@ export function RetoView({
                   ))}
                 </select>
               )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-rose-200/75">Tiempo (min, opcional):</span>
+              <input
+                type="number"
+                min={1}
+                max={240}
+                inputMode="numeric"
+                aria-label="Minutos mínimos"
+                value={draftMinMinutes}
+                onChange={(e) => setDraftMinMinutes(e.target.value)}
+                placeholder="Min"
+                className="min-h-10 w-20 rounded-xl border border-rose-500/25 bg-black/40 px-2.5 text-center text-xs font-semibold text-white placeholder:text-rose-200/45 focus:border-rose-400 focus:outline-none"
+              />
+              <span className="text-xs text-rose-200/50">a</span>
+              <input
+                type="number"
+                min={1}
+                max={240}
+                inputMode="numeric"
+                aria-label="Minutos máximos"
+                value={draftMaxMinutes}
+                onChange={(e) => setDraftMaxMinutes(e.target.value)}
+                placeholder="Max"
+                className="min-h-10 w-20 rounded-xl border border-rose-500/25 bg-black/40 px-2.5 text-center text-xs font-semibold text-white placeholder:text-rose-200/45 focus:border-rose-400 focus:outline-none"
+              />
             </div>
           </form>
 
@@ -697,6 +747,11 @@ export function RetoView({
                           <p className="text-[10px] text-rose-300/65">
                             {dare.category_id && categoryNameById.get(dare.category_id)
                               ? `${categoryNameById.get(dare.category_id)} · `
+                              : ""}
+                            {dare.min_minutes !== null
+                              ? dare.max_minutes && dare.max_minutes !== dare.min_minutes
+                                ? `${dare.min_minutes}–${dare.max_minutes} min · `
+                                : `${dare.min_minutes} min · `
                               : ""}
                             {dare.subentries.length > 0
                               ? `${dare.subentries.length} sub-entrada${dare.subentries.length === 1 ? "" : "s"}`

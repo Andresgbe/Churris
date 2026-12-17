@@ -99,6 +99,8 @@ export type PrivateDare = {
   category_id: string | null;
   for_who: DareTarget;
   title: string;
+  min_minutes: number | null;
+  max_minutes: number | null;
   in_wheel: boolean;
   created_at: string;
   subentries: PrivateDareSubentry[];

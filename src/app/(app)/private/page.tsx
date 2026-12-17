@@ -59,7 +59,7 @@ async function PrivateData() {
       .order("created_at", { ascending: true }),
     viewer.supabase
       .from("private_dares")
-      .select("id, category_id, for_who, title, in_wheel, created_at")
+      .select("id, category_id, for_who, title, min_minutes, max_minutes, in_wheel, created_at")
       .order("created_at", { ascending: true }),
     viewer.supabase
       .from("private_dare_subentries")
