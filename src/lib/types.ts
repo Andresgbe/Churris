@@ -62,7 +62,7 @@ export type Expense = {
 
 export type PrivateEntry = {
   id: string;
-  category_id: string;
+  category_id: string | null;
   title: string;
   notes: string | null;
   in_wheel: boolean;

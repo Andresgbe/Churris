@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Private · Churris" };
 export default function PrivatePage() {
   return (
     <>
-      <PageHeader title="Cosas que quiero hacer" subtitle="Private categories, entries, and wheel." />
+      <PageHeader title="Rincon del sexo" />
       <Suspense fallback={<LoadingList rows={3} />}>
         <PrivateData />
       </Suspense>
@@ -49,8 +49,13 @@ async function PrivateData() {
   ]);
 
   const entries = (entriesRes.data ?? []) as PrivateEntry[];
+  const uncategorizedEntries: PrivateEntry[] = [];
   const byCategory = new Map<string, PrivateEntry[]>();
   for (const entry of entries) {
+    if (!entry.category_id) {
+      uncategorizedEntries.push(entry);
+      continue;
+    }
     const list = byCategory.get(entry.category_id) ?? [];
     list.push(entry);
     byCategory.set(entry.category_id, list);
@@ -61,5 +66,5 @@ async function PrivateData() {
     entries: byCategory.get(cat.id) ?? [],
   }));
 
-  return <PrivateView categories={categories} />;
+  return <PrivateView categories={categories} uncategorizedEntries={uncategorizedEntries} />;
 }

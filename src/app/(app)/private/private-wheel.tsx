@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { CloseIcon, PlusIcon } from "@/components/icons";
-import type { PrivateCategory } from "@/lib/types";
+import type { PrivateCategory, PrivateEntry } from "@/lib/types";
 import { toggleCategoryWheel, toggleEntryWheel } from "./actions";
 
 const PALETTE = [
@@ -28,7 +28,13 @@ function random() {
 type WheelMode = "categories" | "entries";
 type WheelItem = { id: string; label: string; sublabel?: string; inWheel: boolean };
 
-export function PrivateWheel({ categories }: { categories: PrivateCategory[] }) {
+export function PrivateWheel({
+  categories,
+  uncategorizedEntries,
+}: {
+  categories: PrivateCategory[];
+  uncategorizedEntries: PrivateEntry[];
+}) {
   const [mode, setMode] = useState<WheelMode>("entries");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [rotation, setRotation] = useState(0);
@@ -45,16 +51,26 @@ export function PrivateWheel({ categories }: { categories: PrivateCategory[] }) 
           sublabel: `${c.entries.length} ${c.entries.length === 1 ? "entry" : "entries"}`,
           inWheel: c.in_wheel,
         }))
-      : categories
-          .filter((c) => categoryFilter === "all" || c.id === categoryFilter)
-          .flatMap((c) =>
-            c.entries.map((e) => ({
-              id: e.id,
-              label: e.title,
-              sublabel: c.name,
-              inWheel: e.in_wheel,
-            }))
-          );
+      : [
+          ...categories
+            .filter((c) => categoryFilter === "all" || c.id === categoryFilter)
+            .flatMap((c) =>
+              c.entries.map((e) => ({
+                id: e.id,
+                label: e.title,
+                sublabel: c.name,
+                inWheel: e.in_wheel,
+              }))
+            ),
+          ...(categoryFilter === "all" || categoryFilter === "none"
+            ? uncategorizedEntries.map((e) => ({
+                id: e.id,
+                label: e.title,
+                sublabel: "No category",
+                inWheel: e.in_wheel,
+              }))
+            : []),
+        ];
 
   const active = allItems.filter((item) => item.inWheel).slice(0, MAX_SEGMENTS);
   const excluded = allItems.filter((item) => !item.inWheel);
@@ -135,7 +151,7 @@ export function PrivateWheel({ categories }: { categories: PrivateCategory[] }) 
         </button>
       </div>
 
-      {mode === "entries" && categories.length > 0 && (
+      {mode === "entries" && (categories.length > 0 || uncategorizedEntries.length > 0) && (
         <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
@@ -148,8 +164,23 @@ export function PrivateWheel({ categories }: { categories: PrivateCategory[] }) 
               }
             }}
           >
-            All categories
+            All
           </button>
+          {uncategorizedEntries.length > 0 && (
+            <button
+              type="button"
+              className="toggle text-xs"
+              aria-pressed={categoryFilter === "none"}
+              onClick={() => {
+                if (!spinning) {
+                  setCategoryFilter("none");
+                  setWinner(null);
+                }
+              }}
+            >
+              No category
+            </button>
+          )}
           {categories.map((cat) => (
             <button
               key={cat.id}

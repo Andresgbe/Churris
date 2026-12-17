@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { LockIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
-import type { PrivateCategory } from "@/lib/types";
+import type { PrivateCategory, PrivateEntry } from "@/lib/types";
 import {
   changePasscode,
   createCategory,
@@ -19,7 +19,13 @@ import { PrivateWheel } from "./private-wheel";
 
 type Tab = "list" | "wheel";
 
-export function PrivateView({ categories }: { categories: PrivateCategory[] }) {
+export function PrivateView({
+  categories,
+  uncategorizedEntries,
+}: {
+  categories: PrivateCategory[];
+  uncategorizedEntries: PrivateEntry[];
+}) {
   const [tab, setTab] = useState<Tab>("list");
   const [newCategory, setNewCategory] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +77,7 @@ export function PrivateView({ categories }: { categories: PrivateCategory[] }) {
       </div>
 
       {tab === "wheel" ? (
-        <PrivateWheel categories={categories} />
+        <PrivateWheel categories={categories} uncategorizedEntries={uncategorizedEntries} />
       ) : (
         <div className="flex flex-col gap-4">
           <form onSubmit={handleAddCategory} className="card flex gap-2 p-3">
@@ -98,9 +104,11 @@ export function PrivateView({ categories }: { categories: PrivateCategory[] }) {
             </p>
           )}
 
-          {categories.length === 0 ? (
+          <UncategorizedCard entries={uncategorizedEntries} />
+
+          {categories.length === 0 && uncategorizedEntries.length === 0 ? (
             <div className="card p-5 text-center text-sm text-muted">
-              No categories yet. Add your first category above and fill it with entries.
+              No categories or entries yet. Add a quick entry or create a category above.
             </div>
           ) : (
             categories.map((cat) => <CategoryCard key={cat.id} category={cat} />)
@@ -110,6 +118,108 @@ export function PrivateView({ categories }: { categories: PrivateCategory[] }) {
 
       <ChangePasscodeSheet open={passcodeSheetOpen} onClose={() => setPasscodeSheetOpen(false)} />
     </div>
+  );
+}
+
+function EntryRow({
+  entry,
+  pending,
+  onToggleWheel,
+  onDelete,
+}: {
+  entry: PrivateEntry;
+  pending: boolean;
+  onToggleWheel: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <li className="flex items-center justify-between gap-2 py-2.5">
+      <span className="min-w-0 flex-1 text-sm font-medium break-words">{entry.title}</span>
+      <div className="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          className="toggle text-xs"
+          aria-pressed={entry.in_wheel}
+          disabled={pending}
+          onClick={onToggleWheel}
+        >
+          {entry.in_wheel ? "In wheel" : "Off wheel"}
+        </button>
+        <button
+          type="button"
+          aria-label={`Delete ${entry.title}`}
+          disabled={pending}
+          onClick={onDelete}
+          className="icon-btn size-9 text-muted hover:text-danger"
+        >
+          <TrashIcon size={15} />
+        </button>
+      </div>
+    </li>
+  );
+}
+
+function UncategorizedCard({ entries }: { entries: PrivateEntry[] }) {
+  const [entryTitle, setEntryTitle] = useState("");
+  const [pending, startTransition] = useTransition();
+
+  function handleAddEntry(e: React.FormEvent) {
+    e.preventDefault();
+    const title = entryTitle.trim();
+    if (!title) return;
+    startTransition(async () => {
+      const res = await createEntry(null, title);
+      if (!res.error) setEntryTitle("");
+    });
+  }
+
+  return (
+    <section className="card flex flex-col gap-3 p-4">
+      <div className="flex flex-col">
+        <h2 className="text-base font-bold">No category</h2>
+        <p className="text-xs text-muted">
+          {entries.length} {entries.length === 1 ? "entry" : "entries"}
+        </p>
+      </div>
+
+      {entries.length > 0 && (
+        <ul className="flex flex-col divide-y divide-divider border-t border-divider">
+          {entries.map((entry) => (
+            <EntryRow
+              key={entry.id}
+              entry={entry}
+              pending={pending}
+              onToggleWheel={() => startTransition(async () => { await toggleEntryWheel(entry.id, !entry.in_wheel); })}
+              onDelete={() => startTransition(async () => { await deleteEntry(entry.id); })}
+            />
+          ))}
+        </ul>
+      )}
+
+      <form onSubmit={handleAddEntry} className="flex gap-2 border-t border-divider pt-3">
+        <label htmlFor="entry-uncategorized" className="sr-only">
+          Add entry without category
+        </label>
+        <input
+          id="entry-uncategorized"
+          type="text"
+          maxLength={160}
+          className="input flex-1 text-sm"
+          value={entryTitle}
+          onChange={(e) => setEntryTitle(e.target.value)}
+          placeholder="Add entry without category…"
+        />
+        <button
+          type="submit"
+          disabled={pending || !entryTitle.trim()}
+          aria-label="Add entry without category"
+          className="btn-secondary flex min-h-11 items-center gap-1 px-3 text-xs"
+        >
+          <PlusIcon size={14} />
+          <span>Add</span>
+        </button>
+      </form>
+    </section>
   );
 }
 
@@ -213,29 +323,13 @@ function CategoryCard({ category }: { category: PrivateCategory }) {
       {category.entries.length > 0 && (
         <ul className="flex flex-col divide-y divide-divider border-t border-divider">
           {category.entries.map((entry) => (
-            <li key={entry.id} className="flex items-center justify-between gap-2 py-2.5">
-              <span className="min-w-0 flex-1 text-sm font-medium break-words">{entry.title}</span>
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  className="toggle text-xs"
-                  aria-pressed={entry.in_wheel}
-                  disabled={pending}
-                  onClick={() => startTransition(async () => { await toggleEntryWheel(entry.id, !entry.in_wheel); })}
-                >
-                  {entry.in_wheel ? "In wheel" : "Off wheel"}
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Delete ${entry.title}`}
-                  disabled={pending}
-                  onClick={() => startTransition(async () => { await deleteEntry(entry.id); })}
-                  className="icon-btn size-9 text-muted hover:text-danger"
-                >
-                  <TrashIcon size={15} />
-                </button>
-              </div>
-            </li>
+            <EntryRow
+              key={entry.id}
+              entry={entry}
+              pending={pending}
+              onToggleWheel={() => startTransition(async () => { await toggleEntryWheel(entry.id, !entry.in_wheel); })}
+              onDelete={() => startTransition(async () => { await deleteEntry(entry.id); })}
+            />
           ))}
         </ul>
       )}

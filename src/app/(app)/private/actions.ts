@@ -137,14 +137,15 @@ export async function toggleCategoryWheel(id: string, inWheel: boolean): Promise
   return {};
 }
 
-export async function createEntry(categoryId: string, title: string, notes = ""): Promise<ActionResult> {
+export async function createEntry(categoryId: string | null, title: string, notes = ""): Promise<ActionResult> {
   const { supabase } = await requireUnlockedMember();
   const cleanedTitle = clean(title, 160);
   if (!cleanedTitle) return { error: "Give the entry a title." };
   const cleanedNotes = clean(notes, 1000) || null;
+  const resolvedCategoryId = categoryId && categoryId.trim() ? categoryId.trim() : null;
 
   const { error } = await supabase.from("private_entries").insert({
-    category_id: categoryId,
+    category_id: resolvedCategoryId,
     title: cleanedTitle,
     notes: cleanedNotes,
   });
