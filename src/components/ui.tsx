@@ -6,14 +6,14 @@ export function PageHeader({
   aside,
 }: {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   aside?: ReactNode;
 }) {
   return (
     <header className="flex items-end justify-between gap-3 pt-2 pb-4">
       <div className="flex flex-col gap-1">
         <h1 className="text-[32px] leading-tight font-extrabold tracking-tight">{title}</h1>
-        <p className="text-[15px] text-muted">{subtitle}</p>
+        {subtitle && <p className="text-[15px] text-muted">{subtitle}</p>}
       </div>
       {aside}
     </header>

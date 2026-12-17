@@ -1,35 +1,34 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { LockIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
-import { Sheet } from "@/components/sheet";
-import type { PrivateCategory, PrivateEntry } from "@/lib/types";
+import { ChevronDownIcon, ChevronRightIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import type { PrivateCategory, PrivateDare, PrivateEntry } from "@/lib/types";
 import {
-  changePasscode,
   createCategory,
   createEntry,
   deleteCategory,
   deleteEntry,
-  lockVault,
   renameCategory,
   toggleCategoryWheel,
   toggleEntryWheel,
 } from "./actions";
 import { PrivateWheel } from "./private-wheel";
+import { RetoView } from "./reto-view";
 
-type Tab = "list" | "wheel";
+type Tab = "list" | "wheel" | "reto";
 
 export function PrivateView({
   categories,
   uncategorizedEntries,
+  dares,
 }: {
   categories: PrivateCategory[];
   uncategorizedEntries: PrivateEntry[];
+  dares: PrivateDare[];
 }) {
   const [tab, setTab] = useState<Tab>("list");
   const [newCategory, setNewCategory] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [passcodeSheetOpen, setPasscodeSheetOpen] = useState(false);
   const [pending, startTransition] = useTransition();
 
   function handleAddCategory(e: React.FormEvent) {
@@ -46,40 +45,39 @@ export function PrivateView({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <button type="button" className="toggle" aria-pressed={tab === "list"} onClick={() => setTab("list")}>
-            Categories
-          </button>
-          <button type="button" className="toggle" aria-pressed={tab === "wheel"} onClick={() => setTab("wheel")}>
-            Wheel
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setPasscodeSheetOpen(true)}
-            className="btn-secondary min-h-10 px-3 text-xs"
-          >
-            Passcode
-          </button>
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => startTransition(() => lockVault())}
-            className="btn-secondary flex min-h-10 items-center gap-1.5 px-3 text-xs"
-          >
-            <LockIcon size={14} />
-            <span>Lock</span>
-          </button>
-        </div>
+      <div className="grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          className="toggle justify-center px-2 text-xs"
+          aria-pressed={tab === "list"}
+          onClick={() => setTab("list")}
+        >
+          Categories
+        </button>
+        <button
+          type="button"
+          className="toggle justify-center px-2 text-xs"
+          aria-pressed={tab === "wheel"}
+          onClick={() => setTab("wheel")}
+        >
+          Wheel
+        </button>
+        <button
+          type="button"
+          className="toggle justify-center px-2 text-xs"
+          aria-pressed={tab === "reto"}
+          onClick={() => setTab("reto")}
+        >
+          Reto o Reto
+        </button>
       </div>
 
-      {tab === "wheel" ? (
+      {tab === "reto" ? (
+        <RetoView dares={dares} />
+      ) : tab === "wheel" ? (
         <PrivateWheel categories={categories} uncategorizedEntries={uncategorizedEntries} />
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
           <form onSubmit={handleAddCategory} className="card flex gap-2 p-3">
             <label htmlFor="new-category" className="sr-only">
               New category name
@@ -88,7 +86,7 @@ export function PrivateView({
               id="new-category"
               type="text"
               maxLength={80}
-              className="input flex-1"
+              className="input min-w-0 flex-1"
               value={newCategory}
               onChange={(e) => setNewCategory(e.target.value)}
               placeholder="New category…"
@@ -106,17 +104,11 @@ export function PrivateView({
 
           <UncategorizedCard entries={uncategorizedEntries} />
 
-          {categories.length === 0 && uncategorizedEntries.length === 0 ? (
-            <div className="card p-5 text-center text-sm text-muted">
-              No categories or entries yet. Add a quick entry or create a category above.
-            </div>
-          ) : (
-            categories.map((cat) => <CategoryCard key={cat.id} category={cat} />)
-          )}
+          {categories.map((cat) => (
+            <CategoryCard key={cat.id} category={cat} />
+          ))}
         </div>
       )}
-
-      <ChangePasscodeSheet open={passcodeSheetOpen} onClose={() => setPasscodeSheetOpen(false)} />
     </div>
   );
 }
@@ -143,7 +135,7 @@ function EntryRow({
           disabled={pending}
           onClick={onToggleWheel}
         >
-          {entry.in_wheel ? "In wheel" : "Off wheel"}
+          {entry.in_wheel ? "In wheel" : "Off"}
         </button>
         <button
           type="button"
@@ -160,6 +152,7 @@ function EntryRow({
 }
 
 function UncategorizedCard({ entries }: { entries: PrivateEntry[] }) {
+  const [expanded, setExpanded] = useState(true);
   const [entryTitle, setEntryTitle] = useState("");
   const [pending, startTransition] = useTransition();
 
@@ -175,14 +168,24 @@ function UncategorizedCard({ entries }: { entries: PrivateEntry[] }) {
 
   return (
     <section className="card flex flex-col gap-3 p-4">
-      <div className="flex flex-col">
-        <h2 className="text-base font-bold">No category</h2>
-        <p className="text-xs text-muted">
-          {entries.length} {entries.length === 1 ? "entry" : "entries"}
-        </p>
-      </div>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((v) => !v)}
+        className="flex items-center gap-2 text-left"
+      >
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-tile text-muted">
+          {expanded ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <span className="text-base font-bold">No category</span>
+          <span className="text-xs text-muted">
+            {entries.length} {entries.length === 1 ? "entry" : "entries"}
+          </span>
+        </span>
+      </button>
 
-      {entries.length > 0 && (
+      {expanded && entries.length > 0 && (
         <ul className="flex flex-col divide-y divide-divider border-t border-divider">
           {entries.map((entry) => (
             <EntryRow
@@ -196,34 +199,37 @@ function UncategorizedCard({ entries }: { entries: PrivateEntry[] }) {
         </ul>
       )}
 
-      <form onSubmit={handleAddEntry} className="flex gap-2 border-t border-divider pt-3">
-        <label htmlFor="entry-uncategorized" className="sr-only">
-          Add entry without category
-        </label>
-        <input
-          id="entry-uncategorized"
-          type="text"
-          maxLength={160}
-          className="input flex-1 text-sm"
-          value={entryTitle}
-          onChange={(e) => setEntryTitle(e.target.value)}
-          placeholder="Add entry without category…"
-        />
-        <button
-          type="submit"
-          disabled={pending || !entryTitle.trim()}
-          aria-label="Add entry without category"
-          className="btn-secondary flex min-h-11 items-center gap-1 px-3 text-xs"
-        >
-          <PlusIcon size={14} />
-          <span>Add</span>
-        </button>
-      </form>
+      {expanded && (
+        <form onSubmit={handleAddEntry} className="flex gap-2 border-t border-divider pt-3">
+          <label htmlFor="entry-uncategorized" className="sr-only">
+            Add entry without category
+          </label>
+          <input
+            id="entry-uncategorized"
+            type="text"
+            maxLength={160}
+            className="input min-w-0 flex-1 text-sm"
+            value={entryTitle}
+            onChange={(e) => setEntryTitle(e.target.value)}
+            placeholder="Add entry without category…"
+          />
+          <button
+            type="submit"
+            disabled={pending || !entryTitle.trim()}
+            aria-label="Add entry without category"
+            className="btn-secondary flex min-h-11 shrink-0 items-center gap-1 px-3 text-xs"
+          >
+            <PlusIcon size={14} />
+            <span>Add</span>
+          </button>
+        </form>
+      )}
     </section>
   );
 }
 
 function CategoryCard({ category }: { category: PrivateCategory }) {
+  const [expanded, setExpanded] = useState(true);
   const [entryTitle, setEntryTitle] = useState("");
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(category.name);
@@ -251,18 +257,18 @@ function CategoryCard({ category }: { category: PrivateCategory }) {
 
   return (
     <section className="card flex flex-col gap-3 p-4">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         {editingName ? (
-          <form onSubmit={handleRename} className="flex flex-1 gap-2">
+          <form onSubmit={handleRename} className="flex min-w-0 flex-1 gap-2">
             <input
               type="text"
               maxLength={80}
-              className="input flex-1"
+              className="input min-w-0 flex-1"
               value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
               autoFocus
             />
-            <button type="submit" disabled={pending} className="btn-primary min-h-10 px-3 text-xs">
+            <button type="submit" disabled={pending} className="btn-primary min-h-10 shrink-0 px-3 text-xs">
               Save
             </button>
             <button
@@ -271,22 +277,32 @@ function CategoryCard({ category }: { category: PrivateCategory }) {
                 setDraftName(category.name);
                 setEditingName(false);
               }}
-              className="btn-secondary min-h-10 px-3 text-xs"
+              className="btn-secondary min-h-10 shrink-0 px-3 text-xs"
             >
               Cancel
             </button>
           </form>
         ) : (
-          <div className="flex flex-col">
-            <h2 className="text-base font-bold">{category.name}</h2>
-            <p className="text-xs text-muted">
-              {category.entries.length} {category.entries.length === 1 ? "entry" : "entries"}
-            </p>
-          </div>
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((v) => !v)}
+            className="flex min-w-0 flex-1 items-center gap-2 text-left"
+          >
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-tile text-muted">
+              {expanded ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate text-base font-bold">{category.name}</span>
+              <span className="text-xs text-muted">
+                {category.entries.length} {category.entries.length === 1 ? "entry" : "entries"}
+              </span>
+            </span>
+          </button>
         )}
 
         {!editingName && (
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
               className="toggle text-xs"
@@ -294,7 +310,7 @@ function CategoryCard({ category }: { category: PrivateCategory }) {
               disabled={pending}
               onClick={() => startTransition(async () => { await toggleCategoryWheel(category.id, !category.in_wheel); })}
             >
-              {category.in_wheel ? "In wheel" : "Off wheel"}
+              {category.in_wheel ? "In wheel" : "Off"}
             </button>
             <button
               type="button"
@@ -320,7 +336,7 @@ function CategoryCard({ category }: { category: PrivateCategory }) {
         )}
       </div>
 
-      {category.entries.length > 0 && (
+      {expanded && category.entries.length > 0 && (
         <ul className="flex flex-col divide-y divide-divider border-t border-divider">
           {category.entries.map((entry) => (
             <EntryRow
@@ -334,105 +350,31 @@ function CategoryCard({ category }: { category: PrivateCategory }) {
         </ul>
       )}
 
-      <form onSubmit={handleAddEntry} className="flex gap-2 border-t border-divider pt-3">
-        <label htmlFor={`entry-${category.id}`} className="sr-only">
-          Add entry to {category.name}
-        </label>
-        <input
-          id={`entry-${category.id}`}
-          type="text"
-          maxLength={160}
-          className="input flex-1 text-sm"
-          value={entryTitle}
-          onChange={(e) => setEntryTitle(e.target.value)}
-          placeholder="Add an entry…"
-        />
-        <button
-          type="submit"
-          disabled={pending || !entryTitle.trim()}
-          aria-label={`Add entry to ${category.name}`}
-          className="btn-secondary flex min-h-11 items-center gap-1 px-3 text-xs"
-        >
-          <PlusIcon size={14} />
-          <span>Add</span>
-        </button>
-      </form>
+      {expanded && (
+        <form onSubmit={handleAddEntry} className="flex gap-2 border-t border-divider pt-3">
+          <label htmlFor={`entry-${category.id}`} className="sr-only">
+            Add entry to {category.name}
+          </label>
+          <input
+            id={`entry-${category.id}`}
+            type="text"
+            maxLength={160}
+            className="input min-w-0 flex-1 text-sm"
+            value={entryTitle}
+            onChange={(e) => setEntryTitle(e.target.value)}
+            placeholder="Add an entry…"
+          />
+          <button
+            type="submit"
+            disabled={pending || !entryTitle.trim()}
+            aria-label={`Add entry to ${category.name}`}
+            className="btn-secondary flex min-h-11 shrink-0 items-center gap-1 px-3 text-xs"
+          >
+            <PlusIcon size={14} />
+            <span>Add</span>
+          </button>
+        </form>
+      )}
     </section>
-  );
-}
-
-function ChangePasscodeSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [pending, startTransition] = useTransition();
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSaved(false);
-    startTransition(async () => {
-      const res = await changePasscode(current, next, confirm);
-      if (res.error) setError(res.error);
-      else {
-        setCurrent("");
-        setNext("");
-        setConfirm("");
-        setSaved(true);
-      }
-    });
-  }
-
-  return (
-    <Sheet open={open} onClose={onClose} title="Change passcode">
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-        <label className="field">
-          <span>Current passcode</span>
-          <input
-            type="password"
-            className="input"
-            value={current}
-            onChange={(e) => setCurrent(e.target.value)}
-            required
-          />
-        </label>
-        <label className="field">
-          <span>New passcode</span>
-          <input
-            type="password"
-            className="input"
-            value={next}
-            onChange={(e) => setNext(e.target.value)}
-            placeholder="At least 4 characters"
-            required
-          />
-        </label>
-        <label className="field">
-          <span>Confirm new passcode</span>
-          <input
-            type="password"
-            className="input"
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            required
-          />
-        </label>
-        {error && (
-          <p role="alert" className="text-[13px] font-bold text-danger">
-            {error}
-          </p>
-        )}
-        {saved && (
-          <p role="status" className="text-[13px] font-bold text-success">
-            Passcode updated.
-          </p>
-        )}
-        <button type="submit" disabled={pending} className="btn-primary min-h-11 text-sm">
-          {pending ? "Saving…" : "Update passcode"}
-        </button>
-      </form>
-    </Sheet>
   );
 }

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { LoadingList, NotMember, PageHeader } from "@/components/ui";
 import { getViewer } from "@/lib/dal";
 import { isVaultUnlocked } from "@/lib/private-vault";
-import type { PrivateCategory, PrivateEntry } from "@/lib/types";
+import type { PrivateCategory, PrivateDare, PrivateEntry } from "@/lib/types";
 import { LockScreen } from "./lock-screen";
 import { PrivateView } from "./private-view";
 
@@ -27,7 +27,8 @@ async function PrivateData() {
   const { data: vault } = await viewer.supabase
     .from("private_vault")
     .select("owner")
-    .eq("owner", viewer.email)
+    .order("created_at", { ascending: true })
+    .limit(1)
     .maybeSingle();
 
   const hasPasscode = Boolean(vault);
@@ -37,7 +38,7 @@ async function PrivateData() {
     return <LockScreen hasPasscode={hasPasscode} />;
   }
 
-  const [catsRes, entriesRes] = await Promise.all([
+  const [catsRes, entriesRes, daresRes] = await Promise.all([
     viewer.supabase
       .from("private_categories")
       .select("id, name, in_wheel, created_at")
@@ -45,6 +46,10 @@ async function PrivateData() {
     viewer.supabase
       .from("private_entries")
       .select("id, category_id, title, notes, in_wheel, created_at")
+      .order("created_at", { ascending: true }),
+    viewer.supabase
+      .from("private_dares")
+      .select("id, title, in_wheel, created_at")
       .order("created_at", { ascending: true }),
   ]);
 
@@ -66,5 +71,7 @@ async function PrivateData() {
     entries: byCategory.get(cat.id) ?? [],
   }));
 
-  return <PrivateView categories={categories} uncategorizedEntries={uncategorizedEntries} />;
+  const dares = (daresRes.data ?? []) as PrivateDare[];
+
+  return <PrivateView categories={categories} uncategorizedEntries={uncategorizedEntries} dares={dares} />;
 }

@@ -30,7 +30,7 @@ export function LockScreen({ hasPasscode }: { hasPasscode: boolean }) {
           <p className="text-sm text-muted">
             {hasPasscode
               ? "Enter your passcode to open your private list."
-              : "Set a passcode to protect your private categories and wheel."}
+              : "Set a passcode to protect your nigories and wheel."}
           </p>
         </div>
       </div>

@@ -30,7 +30,12 @@ export async function setupPasscode(passcode: string, confirm: string): Promise<
   if (code.length < 4) return { error: "Passcode must be at least 4 characters." };
   if (code !== repeat) return { error: "Passcodes do not match." };
 
-  const { data: existing } = await supabase.from("private_vault").select("owner").eq("owner", email).maybeSingle();
+  const { data: existing } = await supabase
+    .from("private_vault")
+    .select("owner")
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
   if (existing) return { error: "A passcode is already set." };
 
   const { error } = await supabase.from("private_vault").insert({
@@ -52,7 +57,8 @@ export async function unlockVault(passcode: string): Promise<ActionResult> {
   const { data, error } = await supabase
     .from("private_vault")
     .select("passcode_hash")
-    .eq("owner", email)
+    .order("created_at", { ascending: true })
+    .limit(1)
     .maybeSingle();
   if (error || !data) return { error: "No passcode set yet." };
 
@@ -72,7 +78,7 @@ export async function lockVault(): Promise<void> {
 }
 
 export async function changePasscode(currentCode: string, nextCode: string, confirm: string): Promise<ActionResult> {
-  const { supabase, email } = await requireUnlockedMember();
+  const { supabase } = await requireUnlockedMember();
   const current = clean(currentCode, 64);
   const next = clean(nextCode, 64);
   const repeat = clean(confirm, 64);
@@ -80,7 +86,12 @@ export async function changePasscode(currentCode: string, nextCode: string, conf
   if (next.length < 4) return { error: "New passcode must be at least 4 characters." };
   if (next !== repeat) return { error: "New passcodes do not match." };
 
-  const { data } = await supabase.from("private_vault").select("passcode_hash").eq("owner", email).maybeSingle();
+  const { data } = await supabase
+    .from("private_vault")
+    .select("owner, passcode_hash")
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
   if (!data || !verifyPasscode(current, data.passcode_hash as string)) {
     return { error: "Current passcode is incorrect." };
   }
@@ -88,7 +99,7 @@ export async function changePasscode(currentCode: string, nextCode: string, conf
   const { error } = await supabase
     .from("private_vault")
     .update({ passcode_hash: hashPasscode(next), updated_at: new Date().toISOString() })
-    .eq("owner", email);
+    .eq("owner", data.owner as string);
   if (error) return { error: "Couldn't update passcode. Try again." };
 
   refresh();
@@ -168,6 +179,36 @@ export async function toggleEntryWheel(id: string, inWheel: boolean): Promise<Ac
   const { supabase } = await requireUnlockedMember();
   const { error } = await supabase.from("private_entries").update({ in_wheel: Boolean(inWheel) }).eq("id", id);
   if (error) return { error: "Couldn't update wheel option. Try again." };
+
+  refresh();
+  return {};
+}
+
+export async function createDare(title: string): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const cleaned = clean(title, 200);
+  if (!cleaned) return { error: "Write a dare first." };
+
+  const { error } = await supabase.from("private_dares").insert({ title: cleaned });
+  if (error) return { error: "Couldn't add dare. Try again." };
+
+  refresh();
+  return {};
+}
+
+export async function deleteDare(id: string): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const { error } = await supabase.from("private_dares").delete().eq("id", id);
+  if (error) return { error: "Couldn't delete dare. Try again." };
+
+  refresh();
+  return {};
+}
+
+export async function toggleDareWheel(id: string, inWheel: boolean): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const { error } = await supabase.from("private_dares").update({ in_wheel: Boolean(inWheel) }).eq("id", id);
+  if (error) return { error: "Couldn't update dare. Try again." };
 
   refresh();
   return {};

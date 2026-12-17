@@ -76,3 +76,10 @@ export type PrivateCategory = {
   created_at: string;
   entries: PrivateEntry[];
 };
+
+export type PrivateDare = {
+  id: string;
+  title: string;
+  in_wheel: boolean;
+  created_at: string;
+};
