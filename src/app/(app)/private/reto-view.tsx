@@ -2,14 +2,17 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { CloseIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
-import type { DareTarget, PrivateDare, PrivateDareCategory } from "@/lib/types";
+import type { DareTarget, PrivateDare, PrivateDareCategory, PrivateDareSubentry } from "@/lib/types";
 import {
   createDare,
   createDareCategory,
+  createDareSubentry,
   deleteDare,
   deleteDareCategory,
+  deleteDareSubentry,
   renameDareCategory,
   toggleDareCategoryWheel,
+  toggleDareSubentryWheel,
   toggleDareWheel,
   updateDareTarget,
 } from "./actions";
@@ -64,13 +67,24 @@ export function RetoView({
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [winner, setWinner] = useState<PrivateDare | null>(null);
 
+  // Segunda ruleta para sub-entradas del reto ganador (ej. "Beso" -> "En el cuello")
+  const [subSpinning, setSubSpinning] = useState(false);
+  const [subHighlightedId, setSubHighlightedId] = useState<string | null>(null);
+  const [subWinner, setSubWinner] = useState<PrivateDareSubentry | null>(null);
+
+  // Sub-entradas abiertas en el banco
+  const [openSubsDareId, setOpenSubsDareId] = useState<string | null>(null);
+  const [subDraft, setSubDraft] = useState("");
+
   const [pending, startTransition] = useTransition();
   const scanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const subScanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const diceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
       if (scanTimerRef.current) clearTimeout(scanTimerRef.current);
+      if (subScanTimerRef.current) clearTimeout(subScanTimerRef.current);
       if (diceTimerRef.current) clearTimeout(diceTimerRef.current);
     };
   }, []);
@@ -115,8 +129,10 @@ export function RetoView({
   }
 
   function startScan() {
-    if (pool.length < 2 || spinning) return;
+    if (pool.length < 2 || spinning || subSpinning) return;
     setWinner(null);
+    setSubWinner(null);
+    setSubHighlightedId(null);
     setSpinning(true);
 
     const winnerIdx = randomInt(pool.length);
@@ -138,6 +154,41 @@ export function RetoView({
       const progress = step / totalSteps;
       const delay = Math.round(55 + Math.pow(progress, 2.4) * 320);
       scanTimerRef.current = setTimeout(tick, delay);
+    }
+
+    tick();
+  }
+
+  function startSubScan(subs: PrivateDareSubentry[]) {
+    if (subs.length === 0 || subSpinning || spinning) return;
+    if (subs.length === 1) {
+      setSubHighlightedId(subs[0].id);
+      setSubWinner(subs[0]);
+      return;
+    }
+
+    setSubWinner(null);
+    setSubSpinning(true);
+
+    const winnerIdx = randomInt(subs.length);
+    const totalSteps = 16 + randomInt(6);
+    const startIdx = ((winnerIdx - (totalSteps % subs.length)) + subs.length) % subs.length;
+    let step = 0;
+
+    function tick() {
+      const idx = (startIdx + step) % subs.length;
+      setSubHighlightedId(subs[idx].id);
+
+      if (step >= totalSteps) {
+        setSubSpinning(false);
+        setSubWinner(subs[winnerIdx]);
+        return;
+      }
+
+      step += 1;
+      const progress = step / totalSteps;
+      const delay = Math.round(50 + Math.pow(progress, 2.2) * 260);
+      subScanTimerRef.current = setTimeout(tick, delay);
     }
 
     tick();
@@ -168,6 +219,8 @@ export function RetoView({
   }
 
   const currentHighlighted = pool.find((d) => d.id === highlightedId) ?? null;
+  const activeWinnerSubs = winner ? winner.subentries.filter((s) => s.in_wheel) : [];
+  const currentSubHighlighted = activeWinnerSubs.find((s) => s.id === subHighlightedId) ?? null;
 
   return (
     <div className="flex flex-col gap-4 rounded-3xl border border-rose-500/35 bg-gradient-to-b from-[#2b0912] via-[#1c070d] to-[#120408] p-4 text-rose-50 shadow-[0_14px_40px_rgba(225,29,72,0.22)]">
@@ -387,21 +440,66 @@ export function RetoView({
             <button
               type="button"
               onClick={startScan}
-              disabled={pool.length < 2 || spinning}
+              disabled={pool.length < 2 || spinning || subSpinning}
               className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-rose-600 px-4 text-sm font-extrabold text-white shadow-[0_8px_24px_rgba(225,29,72,0.4)] transition hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-45"
             >
               {spinning ? "Recorriendo retos…" : "Girar Reto o Reto"}
             </button>
 
+            {winner && !spinning && activeWinnerSubs.length > 0 && (
+              <div className="flex flex-col gap-2.5 rounded-2xl border border-rose-400/35 bg-black/45 p-3.5 text-center">
+                <p className="text-[11px] font-extrabold tracking-wider text-rose-300 uppercase">
+                  ¿Dónde / cómo? ({activeWinnerSubs.length})
+                </p>
+
+                {subWinner ? (
+                  <p className="text-base font-extrabold text-white break-words">{subWinner.title}</p>
+                ) : subSpinning && currentSubHighlighted ? (
+                  <p className="text-base font-extrabold text-rose-200 break-words">{currentSubHighlighted.title}</p>
+                ) : (
+                  <p className="text-xs text-rose-200/75">Gira para elegir el detalle de &ldquo;{winner.title}&rdquo;</p>
+                )}
+
+                <div className="flex flex-wrap justify-center gap-1.5">
+                  {activeWinnerSubs.map((sub) => {
+                    const isLit = sub.id === subHighlightedId;
+                    return (
+                      <span
+                        key={sub.id}
+                        className={`max-w-full truncate rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-all duration-75 ${
+                          isLit
+                            ? "scale-105 border-rose-300 bg-rose-600 text-white shadow-[0_0_12px_rgba(244,63,94,0.75)]"
+                            : "border-rose-500/20 bg-rose-950/50 text-rose-200/70"
+                        }`}
+                      >
+                        {sub.title}
+                      </span>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={subSpinning}
+                  onClick={() => startSubScan(activeWinnerSubs)}
+                  className="min-h-10 w-full rounded-xl border border-rose-400/45 bg-rose-600/45 px-3 text-xs font-extrabold text-white hover:bg-rose-600/70 disabled:opacity-50"
+                >
+                  {subSpinning ? "Eligiendo…" : subWinner ? "Girar otra vez" : "Girar sub-ruleta"}
+                </button>
+              </div>
+            )}
+
             {winner && !spinning && (
               <button
                 type="button"
-                disabled={pending}
+                disabled={pending || subSpinning}
                 onClick={() =>
                   startTransition(async () => {
                     await toggleDareWheel(winner.id, false);
                     setWinner(null);
+                    setSubWinner(null);
                     setHighlightedId(null);
+                    setSubHighlightedId(null);
                   })
                 }
                 className="mx-auto min-h-9 rounded-full border border-rose-400/35 px-3 text-xs font-semibold text-rose-200 hover:bg-rose-950/60"
@@ -543,12 +641,12 @@ export function RetoView({
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <select
                 aria-label="Quién puede hacer este reto"
                 value={draftTarget}
                 onChange={(e) => setDraftTarget(e.target.value as DareTarget)}
-                className="min-h-9 rounded-xl border border-rose-500/25 bg-black/40 px-2.5 text-xs font-semibold text-rose-100 focus:border-rose-400 focus:outline-none"
+                className="min-h-11 w-full rounded-xl border border-rose-500/25 bg-black/40 px-3.5 text-sm font-semibold text-rose-100 focus:border-rose-400 focus:outline-none"
               >
                 <option value="both">Ambos (A y T)</option>
                 <option value="A">Solo A</option>
@@ -560,7 +658,7 @@ export function RetoView({
                   aria-label="Categoría del reto"
                   value={draftCategory}
                   onChange={(e) => setDraftCategory(e.target.value)}
-                  className="min-h-9 min-w-0 flex-1 rounded-xl border border-rose-500/25 bg-black/40 px-2.5 text-xs font-semibold text-rose-100 focus:border-rose-400 focus:outline-none"
+                  className="min-h-11 w-full min-w-0 rounded-xl border border-rose-500/25 bg-black/40 px-3.5 text-sm font-semibold text-rose-100 focus:border-rose-400 focus:outline-none"
                 >
                   <option value="">Sin categoría</option>
                   {dareCategories.map((cat) => (
@@ -589,60 +687,155 @@ export function RetoView({
               {dares.length === 0 ? (
                 <p className="py-2 text-xs text-rose-200/60">Todavía no hay retos en el banco.</p>
               ) : (
-                dares.map((dare) => (
-                  <div key={dare.id} className="flex items-center justify-between gap-2 py-2.5">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-rose-50 break-words">{dare.title}</p>
-                      {dare.category_id && categoryNameById.get(dare.category_id) && (
-                        <p className="text-[10px] text-rose-300/65">{categoryNameById.get(dare.category_id)}</p>
+                dares.map((dare) => {
+                  const subsOpen = openSubsDareId === dare.id;
+                  return (
+                    <div key={dare.id} className="flex flex-col gap-2 py-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-medium text-rose-50 break-words">{dare.title}</p>
+                          <p className="text-[10px] text-rose-300/65">
+                            {dare.category_id && categoryNameById.get(dare.category_id)
+                              ? `${categoryNameById.get(dare.category_id)} · `
+                              : ""}
+                            {dare.subentries.length > 0
+                              ? `${dare.subentries.length} sub-entrada${dare.subentries.length === 1 ? "" : "s"}`
+                              : "Sin sub-entradas"}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenSubsDareId(subsOpen ? null : dare.id);
+                              setSubDraft("");
+                            }}
+                            className={`min-h-8 rounded-full border px-2 text-[10px] font-bold ${
+                              subsOpen
+                                ? "border-rose-300 bg-rose-600/50 text-white"
+                                : "border-rose-500/25 bg-black/30 text-rose-200"
+                            }`}
+                          >
+                            Sub ({dare.subentries.length})
+                          </button>
+                          <button
+                            type="button"
+                            disabled={pending}
+                            title="Cambiar A / T / Ambos"
+                            onClick={() =>
+                              startTransition(async () => {
+                                await updateDareTarget(dare.id, NEXT_TARGET[dare.for_who]);
+                              })
+                            }
+                            className="min-h-8 rounded-full border border-rose-400/35 bg-rose-950/70 px-2 text-[10px] font-bold text-rose-100"
+                          >
+                            {TARGET_LABEL[dare.for_who]}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={pending}
+                            onClick={() =>
+                              startTransition(async () => {
+                                await toggleDareWheel(dare.id, !dare.in_wheel);
+                              })
+                            }
+                            className={`min-h-8 rounded-full border px-2 text-[10px] font-bold ${
+                              dare.in_wheel
+                                ? "border-rose-400/60 bg-rose-600/40 text-white"
+                                : "border-rose-500/20 text-rose-300/60"
+                            }`}
+                          >
+                            {dare.in_wheel ? "In" : "Off"}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Delete ${dare.title}`}
+                            disabled={pending}
+                            onClick={() =>
+                              startTransition(async () => {
+                                await deleteDare(dare.id);
+                              })
+                            }
+                            className="flex size-8 items-center justify-center rounded-lg text-rose-300/70 hover:bg-rose-950 hover:text-rose-200"
+                          >
+                            <TrashIcon size={14} />
+                          </button>
+                        </div>
+                      </div>
+
+                      {subsOpen && (
+                        <div className="flex flex-col gap-2 rounded-xl border border-rose-500/20 bg-black/35 p-2.5">
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              const title = subDraft.trim();
+                              if (!title) return;
+                              startTransition(async () => {
+                                const res = await createDareSubentry(dare.id, title);
+                                if (res.error) setError(res.error);
+                                else setSubDraft("");
+                              });
+                            }}
+                            className="flex gap-1.5"
+                          >
+                            <input
+                              type="text"
+                              maxLength={160}
+                              value={subDraft}
+                              onChange={(e) => setSubDraft(e.target.value)}
+                              placeholder="Sub-entrada (ej. En el cuello)…"
+                              className="min-h-9 min-w-0 flex-1 rounded-lg border border-rose-500/25 bg-black/45 px-2.5 text-xs text-white placeholder:text-rose-200/45 focus:border-rose-400 focus:outline-none"
+                            />
+                            <button
+                              type="submit"
+                              disabled={pending || !subDraft.trim()}
+                              className="min-h-9 shrink-0 rounded-lg bg-rose-600/80 px-2.5 text-xs font-bold text-white disabled:opacity-45"
+                            >
+                              +
+                            </button>
+                          </form>
+
+                          {dare.subentries.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {dare.subentries.map((sub) => (
+                                <span
+                                  key={sub.id}
+                                  className="inline-flex items-center gap-1 rounded-full border border-rose-500/25 bg-rose-950/60 py-0.5 pr-1 pl-2.5 text-[11px] font-semibold text-rose-100"
+                                >
+                                  <button
+                                    type="button"
+                                    disabled={pending}
+                                    onClick={() =>
+                                      startTransition(async () => {
+                                        await toggleDareSubentryWheel(sub.id, !sub.in_wheel);
+                                      })
+                                    }
+                                    className={sub.in_wheel ? "text-white" : "text-rose-300/45 line-through"}
+                                  >
+                                    {sub.title}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={`Delete sub-entry ${sub.title}`}
+                                    disabled={pending}
+                                    onClick={() =>
+                                      startTransition(async () => {
+                                        await deleteDareSubentry(sub.id);
+                                      })
+                                    }
+                                    className="flex size-4 items-center justify-center rounded-full text-rose-300/75 hover:bg-rose-900"
+                                  >
+                                    <CloseIcon size={10} />
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       )}
                     </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <button
-                        type="button"
-                        disabled={pending}
-                        title="Cambiar A / T / Ambos"
-                        onClick={() =>
-                          startTransition(async () => {
-                            await updateDareTarget(dare.id, NEXT_TARGET[dare.for_who]);
-                          })
-                        }
-                        className="min-h-8 rounded-full border border-rose-400/35 bg-rose-950/70 px-2 text-[10px] font-bold text-rose-100"
-                      >
-                        {TARGET_LABEL[dare.for_who]}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={pending}
-                        onClick={() =>
-                          startTransition(async () => {
-                            await toggleDareWheel(dare.id, !dare.in_wheel);
-                          })
-                        }
-                        className={`min-h-8 rounded-full border px-2 text-[10px] font-bold ${
-                          dare.in_wheel
-                            ? "border-rose-400/60 bg-rose-600/40 text-white"
-                            : "border-rose-500/20 text-rose-300/60"
-                        }`}
-                      >
-                        {dare.in_wheel ? "In" : "Off"}
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Delete ${dare.title}`}
-                        disabled={pending}
-                        onClick={() =>
-                          startTransition(async () => {
-                            await deleteDare(dare.id);
-                          })
-                        }
-                        className="flex size-8 items-center justify-center rounded-lg text-rose-300/70 hover:bg-rose-950 hover:text-rose-200"
-                      >
-                        <TrashIcon size={14} />
-                      </button>
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>

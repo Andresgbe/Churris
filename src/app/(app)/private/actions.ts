@@ -275,3 +275,36 @@ export async function toggleDareWheel(id: string, inWheel: boolean): Promise<Act
   refresh();
   return {};
 }
+
+export async function createDareSubentry(dareId: string, title: string): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const cleaned = clean(title, 160);
+  if (!cleaned) return { error: "Write a sub-entry first." };
+
+  const { error } = await supabase.from("private_dare_subentries").insert({
+    dare_id: dareId,
+    title: cleaned,
+  });
+  if (error) return { error: "Couldn't add sub-entry. Try again." };
+
+  refresh();
+  return {};
+}
+
+export async function deleteDareSubentry(id: string): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const { error } = await supabase.from("private_dare_subentries").delete().eq("id", id);
+  if (error) return { error: "Couldn't delete sub-entry. Try again." };
+
+  refresh();
+  return {};
+}
+
+export async function toggleDareSubentryWheel(id: string, inWheel: boolean): Promise<ActionResult> {
+  const { supabase } = await requireUnlockedMember();
+  const { error } = await supabase.from("private_dare_subentries").update({ in_wheel: Boolean(inWheel) }).eq("id", id);
+  if (error) return { error: "Couldn't update sub-entry. Try again." };
+
+  refresh();
+  return {};
+}

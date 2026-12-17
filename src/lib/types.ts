@@ -86,6 +86,14 @@ export type PrivateDareCategory = {
   created_at: string;
 };
 
+export type PrivateDareSubentry = {
+  id: string;
+  dare_id: string;
+  title: string;
+  in_wheel: boolean;
+  created_at: string;
+};
+
 export type PrivateDare = {
   id: string;
   category_id: string | null;
@@ -93,4 +101,5 @@ export type PrivateDare = {
   title: string;
   in_wheel: boolean;
   created_at: string;
+  subentries: PrivateDareSubentry[];
 };

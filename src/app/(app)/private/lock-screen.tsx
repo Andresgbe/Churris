@@ -76,6 +76,59 @@ export function LockScreen({ hasPasscode }: { hasPasscode: boolean }) {
           {pending ? "Checking…" : hasPasscode ? "Unlock" : "Save & unlock"}
         </button>
       </form>
+
+      {hasPasscode && (
+        <div className="grid grid-cols-3 gap-2 pt-1" role="group" aria-label="Passcode keypad">
+          {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
+            <button
+              key={digit}
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                setError(null);
+                setPasscode((prev) => (prev.length < 64 ? prev + digit : prev));
+              }}
+              className="btn-secondary min-h-13 text-lg font-extrabold"
+            >
+              {digit}
+            </button>
+          ))}
+          <button
+            type="button"
+            disabled={pending || passcode.length === 0}
+            onClick={() => {
+              setError(null);
+              setPasscode("");
+            }}
+            className="btn-secondary min-h-13 text-xs font-bold text-muted"
+          >
+            Clear
+          </button>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => {
+              setError(null);
+              setPasscode((prev) => (prev.length < 64 ? `${prev}0` : prev));
+            }}
+            className="btn-secondary min-h-13 text-lg font-extrabold"
+          >
+            0
+          </button>
+          <button
+            type="button"
+            aria-label="Delete last digit"
+            disabled={pending || passcode.length === 0}
+            onClick={() => {
+              setError(null);
+              setPasscode((prev) => prev.slice(0, -1));
+            }}
+            className="btn-secondary min-h-13 text-base font-bold"
+          >
+            ⌫
+          </button>
+        </div>
+      )}
     </section>
   );
 }
