@@ -102,3 +102,7 @@ Secciones:
 ## Comandos
 
 - `npm run dev`, `npm run build`, `npm run lint`
+
+## Flujo de entrega
+
+- Siempre que el usuario pida un cambio, tras verificar (`tsc --noEmit` / `eslint`), hacer `git add`, `git commit` y `git push origin main` automáticamente sin pedir permiso previo.

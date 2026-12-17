@@ -69,6 +69,7 @@ export function RetoView({
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
   const [editingCatName, setEditingCatName] = useState("");
   const [newRuleName, setNewRuleName] = useState("");
+  const [catsOpen, setCatsOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -604,105 +605,122 @@ export function RetoView({
         </>
       ) : (
         <div className="flex flex-col gap-4">
-          {/* Crear categoría de reto */}
-          <div className="flex flex-col gap-2.5 rounded-2xl border border-rose-500/20 bg-black/30 p-3">
-            <p className="text-xs font-bold tracking-wider text-rose-300 uppercase">Categorías</p>
-            <form onSubmit={handleAddCategory} className="flex gap-2">
-              <label htmlFor="new-dare-cat" className="sr-only">
-                Nueva categoría de reto
-              </label>
-              <input
-                id="new-dare-cat"
-                type="text"
-                maxLength={80}
-                className="min-h-10 min-w-0 flex-1 rounded-xl border border-rose-500/25 bg-black/40 px-3 text-xs text-white placeholder:text-rose-200/45 focus:border-rose-400 focus:outline-none"
-                value={newCatName}
-                onChange={(e) => setNewCatName(e.target.value)}
-                placeholder="Nueva categoría de reto…"
-              />
-              <button
-                type="submit"
-                disabled={pending || !newCatName.trim()}
-                className="min-h-10 shrink-0 rounded-xl border border-rose-400/35 bg-rose-600/45 px-3.5 text-xs font-bold text-white disabled:opacity-45"
-              >
-                Crear
-              </button>
-            </form>
+          {/* Categorías de reto (colapsable) */}
+          <div className="flex flex-col rounded-2xl border border-rose-500/20 bg-black/30 p-3">
+            <button
+              type="button"
+              aria-expanded={catsOpen}
+              onClick={() => setCatsOpen((v) => !v)}
+              className="flex w-full items-center justify-between gap-2 text-left"
+            >
+              <span className="text-xs font-bold tracking-wider text-rose-300 uppercase">
+                Categorías ({dareCategories.length})
+              </span>
+              <span className="flex size-7 items-center justify-center rounded-lg bg-rose-950/80 text-rose-200">
+                {catsOpen ? <ChevronDownIcon size={14} /> : <PlusIcon size={14} />}
+              </span>
+            </button>
 
-            {dareCategories.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {dareCategories.map((cat) =>
-                  editingCatId === cat.id ? (
-                    <form
-                      key={cat.id}
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const next = editingCatName.trim();
-                        if (!next) return;
-                        startTransition(async () => {
-                          const res = await renameDareCategory(cat.id, next);
-                          if (res.error) setError(res.error);
-                          else setEditingCatId(null);
-                        });
-                      }}
-                      className="flex w-full items-center gap-1.5"
-                    >
-                      <input
-                        type="text"
-                        maxLength={80}
-                        className="min-h-8 min-w-0 flex-1 rounded-xl border border-rose-400/50 bg-black/50 px-2.5 text-xs text-white focus:outline-none"
-                        value={editingCatName}
-                        onChange={(e) => setEditingCatName(e.target.value)}
-                        autoFocus
-                      />
-                      <button
-                        type="submit"
-                        disabled={pending}
-                        className="min-h-8 rounded-xl bg-rose-600 px-2.5 text-xs font-bold text-white"
-                      >
-                        OK
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingCatId(null)}
-                        className="min-h-8 rounded-xl border border-rose-500/30 px-2.5 text-xs font-semibold text-rose-200"
-                      >
-                        Cancel
-                      </button>
-                    </form>
-                  ) : (
-                    <span
-                      key={cat.id}
-                      className="inline-flex items-center gap-1 rounded-full border border-rose-500/25 bg-rose-950/50 py-0.5 pr-1 pl-2.5 text-xs font-semibold text-rose-100"
-                    >
-                      <span>{cat.name}</span>
-                      <button
-                        type="button"
-                        aria-label={`Rename category ${cat.name}`}
-                        disabled={pending}
-                        onClick={() => {
-                          setEditingCatId(cat.id);
-                          setEditingCatName(cat.name);
-                        }}
-                        className="flex size-5 items-center justify-center rounded-full text-rose-300/75 hover:bg-rose-900"
-                      >
-                        <PencilIcon size={11} />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Delete category ${cat.name}`}
-                        disabled={pending}
-                        onClick={() =>
-                          startTransition(async () => {
-                            await deleteDareCategory(cat.id);
-                          })
-                        }
-                        className="flex size-5 items-center justify-center rounded-full text-rose-300/75 hover:bg-rose-900"
-                      >
-                        <CloseIcon size={11} />
-                      </button>
-                    </span>
-                  )
+            {catsOpen && (
+              <div className="mt-2.5 flex flex-col gap-2.5 border-t border-rose-500/15 pt-2.5">
+                <form onSubmit={handleAddCategory} className="flex gap-2">
+                  <label htmlFor="new-dare-cat" className="sr-only">
+                    Nueva categoría de reto
+                  </label>
+                  <input
+                    id="new-dare-cat"
+                    type="text"
+                    maxLength={80}
+                    className="min-h-10 min-w-0 flex-1 rounded-xl border border-rose-500/25 bg-black/40 px-3 text-xs text-white placeholder:text-rose-200/45 focus:border-rose-400 focus:outline-none"
+                    value={newCatName}
+                    onChange={(e) => setNewCatName(e.target.value)}
+                    placeholder="Nueva categoría de reto…"
+                  />
+                  <button
+                    type="submit"
+                    disabled={pending || !newCatName.trim()}
+                    className="min-h-10 shrink-0 rounded-xl border border-rose-400/35 bg-rose-600/45 px-3.5 text-xs font-bold text-white disabled:opacity-45"
+                  >
+                    Crear
+                  </button>
+                </form>
+
+                {dareCategories.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {dareCategories.map((cat) =>
+                      editingCatId === cat.id ? (
+                        <form
+                          key={cat.id}
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const next = editingCatName.trim();
+                            if (!next) return;
+                            startTransition(async () => {
+                              const res = await renameDareCategory(cat.id, next);
+                              if (res.error) setError(res.error);
+                              else setEditingCatId(null);
+                            });
+                          }}
+                          className="flex w-full items-center gap-1.5"
+                        >
+                          <input
+                            type="text"
+                            maxLength={80}
+                            className="min-h-8 min-w-0 flex-1 rounded-xl border border-rose-400/50 bg-black/50 px-2.5 text-xs text-white focus:outline-none"
+                            value={editingCatName}
+                            onChange={(e) => setEditingCatName(e.target.value)}
+                            autoFocus
+                          />
+                          <button
+                            type="submit"
+                            disabled={pending}
+                            className="min-h-8 rounded-xl bg-rose-600 px-2.5 text-xs font-bold text-white"
+                          >
+                            OK
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingCatId(null)}
+                            className="min-h-8 rounded-xl border border-rose-500/30 px-2.5 text-xs font-semibold text-rose-200"
+                          >
+                            Cancel
+                          </button>
+                        </form>
+                      ) : (
+                        <span
+                          key={cat.id}
+                          className="inline-flex items-center gap-1 rounded-full border border-rose-500/25 bg-rose-950/50 py-0.5 pr-1 pl-2.5 text-xs font-semibold text-rose-100"
+                        >
+                          <span>{cat.name}</span>
+                          <button
+                            type="button"
+                            aria-label={`Rename category ${cat.name}`}
+                            disabled={pending}
+                            onClick={() => {
+                              setEditingCatId(cat.id);
+                              setEditingCatName(cat.name);
+                            }}
+                            className="flex size-5 items-center justify-center rounded-full text-rose-300/75 hover:bg-rose-900"
+                          >
+                            <PencilIcon size={11} />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Delete category ${cat.name}`}
+                            disabled={pending}
+                            onClick={() =>
+                              startTransition(async () => {
+                                await deleteDareCategory(cat.id);
+                              })
+                            }
+                            className="flex size-5 items-center justify-center rounded-full text-rose-300/75 hover:bg-rose-900"
+                          >
+                            <CloseIcon size={11} />
+                          </button>
+                        </span>
+                      )
+                    )}
+                  </div>
                 )}
               </div>
             )}
